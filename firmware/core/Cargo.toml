@@ -1,0 +1,9 @@
+[package]
+name = "gamepad-core"
+version = "0.1.0"
+edition = "2021"
+description = "Hardware-independent logic for the mobile gaming controller"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]

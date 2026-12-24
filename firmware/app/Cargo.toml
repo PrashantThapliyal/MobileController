@@ -1,0 +1,29 @@
+[package]
+name = "controller-firmware"
+version = "0.1.0"
+edition = "2021"
+description = "Firmware for the mobile gaming controller, STM32C071CBT6"
+license = "UNLICENSED"
+publish = false
+
+[[bin]]
+name = "controller-firmware"
+test = false
+bench = false
+
+[dependencies]
+gamepad-core = { path = "../core" }
+cortex-m = { version = "0.7.7", features = ["critical-section-single-core"] }
+cortex-m-rt = { version = "0.7.5", features = ["set-vtor"] }
+embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread"] }
+embassy-futures = "0.1.2"
+embassy-stm32 = { version = "0.6.0", features = ["stm32c071cb", "time-driver-any", "unstable-pac"] }
+embassy-time = "0.5.2"
+embassy-usb = "0.6.0"
+panic-reset = "0.1.1"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = 2

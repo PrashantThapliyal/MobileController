@@ -1,0 +1,20 @@
+quantity,"references (R: right board, L: left board)",value,footprint,manufacturer_part,lcsc_part
+1,R:U1,STM32C071CBT6,LQFP-48_7x7mm_P0.5mm,STM32C071CBT6,C42293214
+4,R:C1 R:C3 R:C6 L:C1,100n,C_0402_1005Metric,,
+2,R:C2 L:C2,4u7 10V,C_0805_2012Metric,,
+7,R:R7 R:R1 R:R2 R:R3 R:R4 R:R5 R:R6,1k,R_0402_1005Metric,,
+1,R:D2,white LED,LED_0603_1608Metric,,
+1,R:J1,To power board,JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,SM06B-SRSS-TB,
+1,R:U2,USBLC6-2SC6,SOT-23-6,USBLC6-2SC6,
+1,R:D1,SMF20A,D_SOD-123F,SMF20A,
+1,R:U3,HT7533-1,SOT-89-3,HT7533-1,
+1,R:C4,1u 50V,C_0805_2012Metric,,
+1,R:C5,10u 10V,C_0805_2012Metric,,
+1,R:R8,100k,R_0402_1005Metric,,
+1,R:J2,Flex to left board,Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal,FH12-16S-0.5SH,
+2,R:J3 L:J2,Shoulder flex,JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal,SM04B-SRSS-TB,
+2,R:J4 L:J3,Rear button,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SM02B-SRSS-TB,
+2,R:ST1 L:ST1,Hall/TMR stick module,Stick_Module_PROVISIONAL,K-Silver JH16 or JS16,
+2,R:U4 L:U1,DRV5055A2,SOT-23,DRV5055A2QDBZR,C266131
+6,R:C11 R:C12 R:C13 R:C14 R:C15 R:C16,10n,C_0402_1005Metric,,
+1,L:J1,Flex to right board,Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal,FH12-16S-0.5SH,

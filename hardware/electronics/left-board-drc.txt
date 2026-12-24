@@ -1,0 +1,32 @@
+** Drc report for /home/user/MobileController/hardware/electronics/left-board.kicad_pcb **
+** Created on 2026-12-24 18:02:35 **
+
+** Found 7 DRC violations **
+[lib_footprint_issues]: The current configuration does not include the library 'Connector_JST'.
+    Local override; Severity: warning
+    @(28.0000 mm, 49.5000 mm): Footprint J2
+[lib_footprint_issues]: The current configuration does not include the library 'Connector_FFC-FPC'.
+    Local override; Severity: warning
+    @(50.5000 mm, 33.0000 mm): Footprint J1
+[lib_footprint_issues]: The current configuration does not include the library 'Capacitor_SMD'.
+    Local override; Severity: warning
+    @(43.0000 mm, 51.0000 mm): Footprint C2
+[lib_footprint_issues]: The current configuration does not include the library 'Package_TO_SOT_SMD'.
+    Local override; Severity: warning
+    @(43.0000 mm, 23.7000 mm): Footprint U1
+[lib_footprint_issues]: The current configuration does not include the library 'Connector_JST'.
+    Local override; Severity: warning
+    @(33.0000 mm, 85.6000 mm): Footprint J3
+[lib_footprint_issues]: The current configuration does not include the library 'Capacitor_SMD'.
+    Local override; Severity: warning
+    @(47.2000 mm, 23.4000 mm): Footprint C1
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; Severity: warning
+    @(56.0000 mm, 22.0000 mm): Polygon on Edge.Cuts
+    @(-1.1625 mm, 1.5100 mm): Polygon on B.Silkscreen
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** End of Report **
