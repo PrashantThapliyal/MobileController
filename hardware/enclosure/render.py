@@ -1,0 +1,55 @@
+"""Studio pictures of the 3D model. python3 render.py built.json OUT_DIR [views] [samples]   (needs `pip install bpy`)"""
+import sys,json,base64,math,os
+import numpy as np, bpy
+from mathutils import Vector, Matrix
+src,out=sys.argv[1],sys.argv[2]; views=sys.argv[3].split(","); samples=int(sys.argv[4]); W=int(sys.argv[5]) if len(sys.argv)>5 else 1600
+clear="--clear" in sys.argv
+d=json.load(open(src))
+bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
+def arr(v,t): return np.frombuffer(base64.b64decode(v),t) if isinstance(v,str) else np.array(v,t)
+def mat(name,hexc,rough,spec=0.5,coat=0):
+    m=bpy.data.materials.new(name); m.use_nodes=True; b=m.node_tree.nodes["Principled BSDF"]
+    c=[(int(hexc[i:i+2],16)/255)**2.2 for i in (1,3,5)]; b.inputs["Base Color"].default_value=(*c,1); b.inputs["Roughness"].default_value=rough; b.inputs["Specular IOR Level"].default_value=spec; b.inputs["Coat Weight"].default_value=coat; return m
+M={"shell":mat("shell","#efeeea",.42),"key":mat("key","#e2e1dc",.38),"graph":mat("graph","#26272a",.5),"screen":mat("screen","#0a0b0e",.08,.6),"phone":mat("phone","#1b1c20",.3),"steel":mat("steel","#3a3b3f",.45),"ink":mat("ink","#55565a",.6),"pcb":mat("pcb","#17181a",.6)}
+def pick(n):
+    if n.startswith(("front","back","cap_")): return "shell"
+    if n.startswith(("bumper","trigger","rear","menu","home","dpad","key")): return "key"
+    if n=="phone": return "phone"
+    if n.startswith("slide"): return "steel"
+    if n.startswith(("board","module","screw","plug")): return "pcb"
+    return "graph"
+for b in d["bodies"]:
+    s=d["shapes"][b["shape"]]; P=arr(s["positions"],np.float32).reshape(-1,3); I=arr(s.get("indices",s.get("triangles")),np.uint32).reshape(-1,3)
+    n=b["id"].split("#")[1]; me=bpy.data.meshes.new(n); me.from_pydata(P.tolist(),[],I.tolist()); 
+    mx=Matrix(np.array(b["matrix"]).reshape(4,4).T.tolist())
+    o=bpy.data.objects.new(n,me); sc.collection.objects.link(o); o.matrix_world=mx; me.materials.append(M[pick(n)])
+    if mx.determinant()<0: me.flip_normals()
+    import bmesh; bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=0.002); bm.to_mesh(me); bm.free()
+    me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(28))
+    if n=="phone":
+        me.materials.append(M["screen"])
+        for p in me.polygons:
+            if p.normal.z>.99 and abs(p.center.z)>0: p.material_index=1
+    if n.startswith("key"):
+        me.materials.append(M["ink"])
+        for p in me.polygons:
+            if p.normal.z>.999 and abs(p.center.z-20.9)<.01: p.material_index=1
+sc.render.engine="CYCLES"; sc.cycles.samples=samples; sc.cycles.use_denoising=True; sc.cycles.device="CPU"; sc.cycles.max_bounces=6
+sc.view_settings.view_transform="AgX"; sc.view_settings.look="AgX - Medium High Contrast"; sc.view_settings.exposure=.35
+w=bpy.data.worlds.new("w"); sc.world=w; w.use_nodes=True; w.node_tree.nodes["Background"].inputs[0].default_value=(.93,.94,.96,1); w.node_tree.nodes["Background"].inputs[1].default_value=.4
+def area(loc,size,power,at=(0,0,0)):
+    l=bpy.data.lights.new("a","AREA"); l.shape="RECTANGLE"; l.size,l.size_y=size; l.energy=power; o=bpy.data.objects.new("a",l); sc.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(at)-Vector(loc)).to_track_quat("-Z","Y").to_euler()
+V={"hero":((-150,-330,300),(4,-4,0),50),"front":((0,0,900),(0,-6,0),82),"back":((130,330,-230),(0,4,-2),46),"shoulder":((235,190,95),(103,34,2),50),"grip":((250,-215,-160),(104,-2,-4),50),"side":((560,40,-10),(100,0,0),82),"top":((104,430,20),(104,0,0),82)}
+cam=bpy.data.cameras.new("c"); co=bpy.data.objects.new("c",cam); sc.collection.objects.link(co); sc.camera=co; cam.clip_end=5000
+sc.render.film_transparent=clear; sc.render.image_settings.file_format="PNG"; sc.render.image_settings.color_mode="RGBA" if clear else "RGB"
+for v in views:
+    for o in [o for o in sc.collection.objects if o.type=="LIGHT"]: bpy.data.objects.remove(o)
+    loc,at,lens=V[v]; f=-1 if loc[2]<-50 or v=="back" else 1
+    area((-260,220,420*f),(420,260),1.5e6,at); area((420,-40,180*f),(120,420),0.55e6,at); area((-60,-420,120*f),(500,120),0.3e6,at)
+    co.location=loc; dr=Vector(at)-Vector(loc); up="Y"; co.rotation_euler=dr.to_track_quat("-Z",up).to_euler()
+    if v in("back","shoulder","grip","side","top"):
+        # keep the phone's screen side up or towards the viewer
+        z=-dr.normalized(); upv=Vector((0,0,1)) if v!="back" else Vector((0,1,0)); 
+        if v=="grip": upv=Vector((0,1,0))
+        x=upv.cross(z).normalized(); y=z.cross(x); co.matrix_world=Matrix(((x.x,y.x,z.x,loc[0]),(x.y,y.y,z.y,loc[1]),(x.z,y.z,z.z,loc[2]),(0,0,0,1)))
+    cam.lens=lens; sc.render.resolution_x=W; sc.render.resolution_y=int(W*.62); sc.render.filepath=os.path.join(out,v+".png"); bpy.ops.render.render(write_still=True)

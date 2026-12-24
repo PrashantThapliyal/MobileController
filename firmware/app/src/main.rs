@@ -12,8 +12,7 @@ use core::cell::RefCell;
 use board::Board;
 use embassy_executor::Spawner;
 use embassy_futures::join::join3;
-use embassy_stm32::rcc::{mux, Hsi, Hsi48Config, HsiKerDiv, HsiSysDiv};
-use embassy_stm32::{bind_interrupts, peripherals, usb};
+use embassy_rp::{bind_interrupts, peripherals, usb};
 use embassy_time::{Duration, Instant, Ticker};
 use embassy_usb::class::hid::{self, HidBootProtocol, HidReaderWriter, HidSubclass, HidWriter};
 use gamepad_core::engine::{Engine, Event};
@@ -31,53 +30,40 @@ const VERSION: [u8; 3] = [0, 1, 0];
 const REPEAT: Duration = Duration::from_millis(100);
 
 bind_interrupts!(struct Irqs {
-    USB_DRD_FS => usb::InterruptHandler<peripherals::USB>;
+    USBCTRL_IRQ => usb::InterruptHandler<peripherals::USB>;
 });
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
-    update_mode::enter_if_requested();
+    let p = embassy_rp::init(Default::default());
 
-    let mut config = embassy_stm32::Config::default();
-    config.rcc.hsi = Some(Hsi {
-        sys_div: HsiSysDiv::DIV1,
-        ker_div: HsiKerDiv::DIV3,
-    });
-    // USB runs without a crystal: the oscillator is trimmed against the host's frames.
-    config.rcc.hsi48 = Some(Hsi48Config {
-        sync_from_usb: true,
-    });
-    config.rcc.mux.usbsel = mux::Usbsel::HSI48;
-    let p = embassy_stm32::init(config);
-
-    let driver = usb::Driver::new(p.USB, Irqs, p.PA12, p.PA11);
+    let driver = usb::Driver::new(p.USB, Irqs);
     let mut board = Board::new(board::Pins {
-        adc: p.ADC1,
-        left_x: p.PA0,
-        left_y: p.PA1,
-        left_trigger: p.PA2,
-        right_x: p.PA3,
-        right_y: p.PA4,
-        right_trigger: p.PA5,
-        a: p.PB0,
-        b: p.PB1,
-        x: p.PB2,
-        y: p.PB10,
-        r1: p.PB11,
-        r3: p.PB12,
-        menu: p.PB13,
-        home: p.PB14,
-        r4: p.PB15,
-        l1: p.PA8,
-        l3: p.PC6,
-        view: p.PC7,
-        l4: p.PD0,
-        up: p.PD1,
-        down: p.PD2,
-        left: p.PD3,
-        right: p.PB3,
-        share: p.PB4,
-        led: p.PB5,
+        adc: p.ADC,
+        b: p.PIN_0,
+        a: p.PIN_1,
+        y: p.PIN_2,
+        x: p.PIN_3,
+        r1: p.PIN_4,
+        r4: p.PIN_11,
+        r3: p.PIN_12,
+        led: p.PIN_13,
+        menu: p.PIN_14,
+        home: p.PIN_15,
+        view: p.PIN_16,
+        share: p.PIN_17,
+        right: p.PIN_18,
+        left: p.PIN_19,
+        down: p.PIN_20,
+        up: p.PIN_21,
+        l4: p.PIN_22,
+        l3: p.PIN_23,
+        l1: p.PIN_24,
+        mux: p.PIN_25,
+        adc_a: p.PIN_26,
+        adc_b: p.PIN_27,
+        adc_c: p.PIN_28,
+        adc_d: p.PIN_29,
     });
     let (store, settings) = Store::open(p.FLASH);
     let store = RefCell::new(store);

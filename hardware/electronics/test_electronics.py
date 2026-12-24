@@ -52,8 +52,15 @@ def test_pin_table_matches_the_firmware():
     source = open(f"{HERE}/../../firmware/app/src/board.rs").read()
     firmware = dict(re.findall(r"pub (\w+): Peri<'static, (P\w+)>", source))
     table = {r["net"]: r["port"] for r in csv.DictReader(open(f"{HERE}/pinout.csv")) if r["net"]}
-    analog = dict(left_x="LX", left_y="LY", left_trigger="LT", right_x="RX", right_y="RY", right_trigger="RT")
+    special = dict(led="LED_DRV", mux="MUX", adc_a="ADC_A", adc_b="ADC_B", adc_c="ADC_C", adc_d="ADC_D")
     for name, port in firmware.items():
-        net = f"{analog[name]}_ADC" if name in analog else "LED_DRV" if name == "led" else f"BTN_{name.upper()}"
-        assert table[net] == port, name
-    assert len(firmware) == 25
+        assert table[special.get(name, f"BTN_{name.upper()}")] == port.replace("PIN_", "GPIO"), name
+    assert len(firmware) == 24
+
+
+def test_analog_switches_match_the_firmware():
+    """The firmware reads the triggers with the switch low and the right stick with it high."""
+    for part in design.right:
+        if part.value == "SGM3157":
+            assert (part.nets[3], part.nets[1]) == design.MUX[part.nets[4]] and part.nets[6] == "MUX"
+    assert design.MUX == {"ADC_C": ("LT_F", "RX_F"), "ADC_D": ("RT_F", "RY_F")}

@@ -1,5 +1,7 @@
 # Wired game controller for USB-C phones
 
+![The controller](docs/controller.webp)
+
 A telescopic controller with magnetic sticks and triggers, for phones 110 to 185 mm long.
 **Nothing here has been built or tested on real hardware yet.**
 

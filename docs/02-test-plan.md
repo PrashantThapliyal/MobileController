@@ -28,7 +28,7 @@ Limits marked * are our own targets, chosen without test data. Revisit them afte
 
 About 60 seconds on a jig. The firmware's test messages (`firmware/core/src/protocol.rs`) already support it.
 
-1. Load the firmware through the five test pads.
+1. Load the firmware through the six test pads.
 2. Read the firmware version over USB.
 3. Press all 18 buttons and see each one turn on and off alone.
 4. Sweep both sticks and both triggers, then save the calibration.

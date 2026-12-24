@@ -26,12 +26,21 @@ used = [(n, p) for n, p in mcu if p in design.MCU_NETS]
 free = [(n, p) for n, p in mcu if p not in design.MCU_NETS]
 half = len(used) // 2 + 1
 SYMBOLS = {
-    "STM32C071CBTx": (used[:half], used[half:] + free),
-    "Conn_2": conn(2), "Conn_4": conn(4), "Conn_5": conn(5, False), "Conn_6": conn(6), "Conn_16": conn(16),
+    "RP2040": (used[:half], used[half:] + free),
+    "Conn_6P": conn(6, False), "Conn_6": conn(6), "Conn_16": conn(16),
     "Stick": ([("1", "VX"), ("2", "X"), ("3", "GX"), ("4", "VY"), ("5", "Y"), ("6", "GY")], [("7", "SW"), ("8", "SWG")]),
-    "DRV5055": ([("1", "VCC"), ("3", "GND")], [("2", "OUT")]),
+    "Hall": ([("1", "VCC"), ("3", "GND")], [("2", "OUT")]),
     "USBLC6": ([("1", "IO1"), ("2", "GND"), ("3", "IO2")], [("6", "IO1"), ("5", "VBUS"), ("4", "IO2")]),
     "HT7533": ([("2", "VIN"), ("1", "GND")], [("3", "VOUT")]),
+    "Flash": ([("1", "CS"), ("6", "CLK"), ("5", "D0"), ("2", "D1")], [("3", "D2"), ("7", "D3"), ("8", "VCC"), ("4", "GND")]),
+    "Crystal": ([("1", "X1"), ("2", "GND")], [("3", "X2"), ("4", "GND")]),
+    "SPDT": ([("3", "B1"), ("1", "B2"), ("6", "S")], [("4", "A"), ("5", "VCC"), ("2", "GND")]),
+    "Flash": ([("1", "CS"), ("6", "CLK"), ("5", "D0"), ("2", "D1")], [("3", "D2"), ("7", "D3"), ("8", "VCC"), ("4", "GND")]),
+    "Crystal": ([("1", "X1"), ("2", "GND")], [("3", "X2"), ("4", "GND")]),
+    "SPDT": ([("3", "B1"), ("1", "B2"), ("6", "S")], [("4", "A"), ("5", "VCC"), ("2", "GND")]),
+    "Flash": ([("1", "CS"), ("6", "CLK"), ("5", "D0"), ("2", "D1")], [("3", "D2"), ("7", "D3"), ("8", "VCC"), ("4", "GND")]),
+    "Crystal": ([("1", "X1"), ("2", "GND")], [("3", "X2"), ("4", "GND")]),
+    "SPDT": ([("3", "B1"), ("1", "B2"), ("6", "S")], [("4", "A"), ("5", "VCC"), ("2", "GND")]),
     "TVS": ([("1", "K")], [("2", "A")]),
 }
 
@@ -40,7 +49,7 @@ def geometry(name):
     """Half width, half height and pin -> (x, y, side)."""
     left, right = SYMBOLS[name]
     rows = max(len(left), len(right))
-    w = 15.24 if name.startswith("STM32") else 7.62
+    w = 15.24 if name == "RP2040" else 7.62
     top = (rows - 1) // 2 * P
     pins = {}
     for side, items in ((-1, left), (1, right)):
@@ -52,7 +61,7 @@ def geometry(name):
 def symbol_text(name, prefix=""):
     w, top, rows, pins = geometry(name)
     names = {n: t for side in SYMBOLS[name] for n, t in side}
-    ref = "U" if name in ("STM32C071CBTx", "DRV5055", "USBLC6", "HT7533") else {"Stick": "ST", "TVS": "D"}.get(name, "J")
+    ref = "U" if name in ("RP2040", "Hall", "Flash", "SPDT", "USBLC6", "HT7533") else {"Stick": "ST", "TVS": "D", "Crystal": "Y"}.get(name, "J")
     out = [f'(symbol "{prefix}{name}" (in_bom yes) (on_board yes)',
            f'(property "Reference" "{ref}" (at 0 {top + 5.08:.2f} 0) (effects (font (size 1.27 1.27))))',
            f'(property "Value" "{name}" (at 0 {top + 3.2:.2f} 0) (effects (font (size 1.27 1.27))))',
@@ -91,8 +100,8 @@ def snap(v):
 
 COLUMNS = {
     "right": [["Microcontroller"], ["Analog filters", "USB and power"], ["Stick and trigger", "Connectors"],
-              ["Buttons (silicone membrane contacts)"]],
-    "left": [["Connectors"], ["Stick and trigger"], ["Buttons (silicone membrane contacts)"]],
+              ["Buttons"]],
+    "left": [["Connectors"], ["Stick and trigger"], ["Buttons"]],
 }
 
 
@@ -169,10 +178,10 @@ def footprints():
     body = [pad.format(1, 0, -3.3, 6.9, 0.4), pad.format(2, 0, 3.3, 6.9, 0.4)]
     for i in range(8):
         body.append(pad.format(1 + i % 2, -3.15 + 0.9 * i, -0.3 if i % 2 == 0 else 0.3, 0.45, 6.2))
-    body.append('(fp_circle (center 0 0) (end 4.6 0) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))')
+    body.append('(fp_circle (center 0 0) (end 4.2 0) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))')
     footprint("MembraneContact_7mm", "Interleaved contact for a silicone button membrane. Order with a carbon or gold finish.", body)
-    footprint("TestPads_1x05_P2.54mm", "Five round pads for a programming jig",
-              [f'(pad "{i + 1}" smd circle (at {-5.08 + 2.54 * i:.2f} 0) (size 1.5 1.5) (layers "F.Cu" "F.Mask"))' for i in range(5)])
+    footprint("TestPads_1x06_P2.54mm", "Six round pads for a programming jig",
+              [f'(pad "{i + 1}" smd circle (at {-6.35 + 2.54 * i:.2f} 0) (size 1.5 1.5) (layers "F.Cu" "F.Mask"))' for i in range(6)])
     hole = '(pad "{}" thru_hole circle (at {:.2f} {:.2f}) (size 1.6 1.6) (drill 1) (layers "*.Cu" "*.Mask"))'
     body = [hole.format(n, x, y) for n, x, y in [(1, -2.5, 9.2), (2, 0, 9.2), (3, 2.5, 9.2), (4, -9.2, -2.5),
                                                   (5, -9.2, 0), (6, -9.2, 2.5), (7, 9.2, -2), (8, 9.2, 2)]]

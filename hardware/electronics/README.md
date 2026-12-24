@@ -1,4 +1,4 @@
-# Electronics, revision A
+# Electronics, revision B
 
 Two two-layer boards, one in each grip, joined by a 16-way flex cable that runs through the bridge.
 
@@ -12,12 +12,15 @@ Two two-layer boards, one in each grip, joined by a 16-way flex cable that runs 
 
 ## How it works
 
-The phone powers everything over USB-C. The right board holds the STM32C071 microcontroller, a
+The phone powers everything over USB-C. The right board holds the RP2040 microcontroller, its flash chip, a
 3.3 V regulator rated for 30 V input, the USB protection and the signal filters. The left board holds
 only its own controls. The sticks and triggers are magnetic (Hall or TMR), so nothing rubs and wears.
-The face buttons, D-pad, Home and Share are silicone membranes pressing on contacts printed on the board.
-The bumpers and the Menu and View pills sit above the board's edge, so they connect through a small
-"shoulder" flex. Each rear button connects with two wires.
+The face buttons, D-pad and four small buttons are silicone membranes pressing on contacts printed on the board.
+The bumpers and rear paddles press ordinary switches soldered to the board, so revision B has no shoulder flex and
+no loose wires.
+
+The RP2040 has four analog inputs for six signals. The left stick has two to itself. Two SGM3157 switches share the
+other two between the triggers and the right stick, a thousand times a second.
 
 The phone plug, the charging port and the charging chip live on a separate **power board** that is
 specified here but not drawn. The high charging current then never crosses the main board.
@@ -36,8 +39,8 @@ the power board. It works as a controller but does not charge the phone.
 
 - The netlist that KiCad reads back from each schematic equals the design data.
 - KiCad's rule check on both boards finds no unconnected pads, shorts or clearance errors. The reports
-  still list notices that the stock footprint libraries were not configured on the build machine, and one
-  cosmetic silkscreen warning on the left board.
+  still list notices that the stock footprint libraries were not configured on the build machine, one 0.1 mm track
+  stub, and one capacitor (C2) that stands slightly inside the main chip's keep-out outline. Check that spacing with the assembler.
 - The pin table matches the firmware's pin assignment.
 
 ## What must happen before ordering boards
@@ -48,8 +51,10 @@ the power board. It works as a controller but does not charge the phone.
 3. **Have an electronics engineer review both boards.** The tracks were placed by a small automatic router.
    The USB pair is not length-matched or impedance-controlled, and the 3.3 V tracks are thin.
 4. Order the membrane contacts with a carbon or gold finish.
-5. The headphone socket is not in revision A. The planned route is a CH334R hub plus a USB audio chip,
-   such as the CM108B, once the basic controller works.
+5. Check the pin order of the SGM3157, HAL49E, crystal and flash chip against their datasheets. The usual pin orders
+   were used, because the datasheets could not be opened from the design machine.
+   The BY25Q80 flash had only a few left at the distributor checked. W25Q16JV is a common substitute with more stock, so pick its version in the same narrow package.
+   Check too that the bumper switch's button height meets the bumper's tongue.
 6. Check with a meter that VBUS during charging stays below the regulator's and TVS diode's limits.
 
 ## Rebuild

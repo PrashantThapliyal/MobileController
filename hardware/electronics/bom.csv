@@ -1,8 +1,12 @@
 quantity,"references (R: right board, L: left board)",value,footprint,manufacturer_part,lcsc_part
-1,R:U1,STM32C071CBT6,LQFP-48_7x7mm_P0.5mm,STM32C071CBT6,C42293214
-4,R:C1 R:C3 R:C6 L:C1,100n,C_0402_1005Metric,,
-2,R:C2 L:C2,4u7 10V,C_0805_2012Metric,,
-7,R:R7 R:R1 R:R2 R:R3 R:R4 R:R5 R:R6,1k,R_0402_1005Metric,,
+1,R:U1,RP2040,QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm,RP2040,C2040
+1,R:U5,BY25Q80,SOP-8_3.9x4.9mm_P1.27mm,BY25Q80BSTIG,C918200
+1,R:Y1,12 MHz,Crystal_SMD_3225-4Pin_3.2x2.5mm,3225 12 MHz 10 pF,
+9,R:R9 R:R12 R:R7 R:R1 R:R2 R:R3 R:R4 R:R5 R:R6,1k,R_0402_1005Metric,,
+2,R:C7 R:C8,15p,C_0402_1005Metric,,
+2,R:R10 R:R11,27,R_0402_1005Metric,,
+2,R:C1 R:C2,1u,C_0402_1005Metric,,
+7,R:C3 R:C9 R:C10 R:C17 R:C18 R:C6 L:C1,100n,C_0402_1005Metric,,
 1,R:D2,white LED,LED_0603_1608Metric,,
 1,R:J1,To power board,JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal,SM06B-SRSS-TB,
 1,R:U2,USBLC6-2SC6,SOT-23-6,USBLC6-2SC6,
@@ -11,10 +15,12 @@ quantity,"references (R: right board, L: left board)",value,footprint,manufactur
 1,R:C4,1u 50V,C_0805_2012Metric,,
 1,R:C5,10u 10V,C_0805_2012Metric,,
 1,R:R8,100k,R_0402_1005Metric,,
-1,R:J2,Flex to left board,Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal,FH12-16S-0.5SH,
-2,R:J3 L:J2,Shoulder flex,JST_SH_SM04B-SRSS-TB_1x04-1MP_P1.00mm_Horizontal,SM04B-SRSS-TB,
-2,R:J4 L:J3,Rear button,JST_SH_SM02B-SRSS-TB_1x02-1MP_P1.00mm_Horizontal,SM02B-SRSS-TB,
-2,R:ST1 L:ST1,Hall/TMR stick module,Stick_Module_PROVISIONAL,K-Silver JH16 or JS16,
-2,R:U4 L:U1,DRV5055A2,SOT-23,DRV5055A2QDBZR,C266131
+1,R:J2,Flex to left board,Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal,16-way 0.5 mm FFC socket,
+2,R:ST1 L:ST1,Hall stick module,Stick_Module_PROVISIONAL,16 mm Hall stick module,
+2,R:U4 L:U1,HAL49E,SOT-23,HAL49ESO,C7420984
+2,R:U6 R:U7,SGM3157,SOT-363_SC-70-6,SGM3157,C394901
+2,R:SW7 L:SW7,Bumper switch,SW_Tactile_SPST_Angled_PTS645Vx39-2LFS,6x6 mm side-push tact switch,
+2,R:SW8 L:SW8,Rear paddle switch,SW_SPST_TL3342,5.1x5.1x1.5 mm tact switch,
 6,R:C11 R:C12 R:C13 R:C14 R:C15 R:C16,10n,C_0402_1005Metric,,
-1,L:J1,Flex to right board,Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal,FH12-16S-0.5SH,
+1,L:J1,Flex to right board,Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal,16-way 0.5 mm FFC socket,
+1,L:C2,4u7 10V,C_0805_2012Metric,,

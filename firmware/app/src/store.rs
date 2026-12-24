@@ -1,17 +1,20 @@
-//! Keeps the settings in the last two flash pages.
+//! Keeps the settings in the last two sectors of the flash chip.
 
-use embassy_stm32::flash::{Blocking, Flash};
-use embassy_stm32::peripherals::FLASH;
-use embassy_stm32::Peri;
+use embassy_rp::flash::{Blocking, Flash};
+use embassy_rp::peripherals::FLASH;
+use embassy_rp::Peri;
 use gamepad_core::settings::{choose, Settings, RECORD_LEN};
 
-const PAGE: u32 = 2048;
+const FLASH_SIZE: usize = 1024 * 1024;
+const SECTOR: u32 = 4096;
+/// The flash is written in whole pages of this size.
+const WRITE: usize = 256;
 /// Must stay outside the FLASH region of memory.x.
-const PAGES: [u32; 2] = [124 * 1024, 126 * 1024];
+const SECTORS: [u32; 2] = [1016 * 1024, 1020 * 1024];
 
 pub struct Store {
-    flash: Flash<'static, Blocking>,
-    next_page: usize,
+    flash: Flash<'static, FLASH, Blocking, FLASH_SIZE>,
+    next_sector: usize,
     sequence: u32,
 }
 
@@ -19,29 +22,30 @@ impl Store {
     pub fn open(flash: Peri<'static, FLASH>) -> (Self, Settings) {
         let mut flash = Flash::new_blocking(flash);
         let mut pages = [[0xFF; RECORD_LEN]; 2];
-        for (at, page) in PAGES.iter().zip(&mut pages) {
-            // A page that can't be read stays blank, and `choose` skips it.
+        for (at, page) in SECTORS.iter().zip(&mut pages) {
+            // A sector that can't be read stays blank, and `choose` skips it.
             let _ = flash.blocking_read(*at, page);
         }
-        let (settings, sequence, next_page) = choose([&pages[0], &pages[1]]);
+        let (settings, sequence, next_sector) = choose([&pages[0], &pages[1]]);
         (
             Self {
                 flash,
-                next_page,
+                next_sector,
                 sequence,
             },
             settings,
         )
     }
 
-    /// The processor stands still while a page is erased, about 20 to 40 ms.
+    /// The processor stands still while a sector is erased, typically 50 ms and at most a few hundred.
     pub fn save(&mut self, settings: &Settings) {
-        let at = PAGES[self.next_page];
-        let record = settings.to_record(self.sequence);
-        if self.flash.blocking_erase(at, at + PAGE).is_ok()
-            && self.flash.blocking_write(at, &record).is_ok()
+        let at = SECTORS[self.next_sector];
+        let mut page = [0xFF; WRITE];
+        page[..RECORD_LEN].copy_from_slice(&settings.to_record(self.sequence));
+        if self.flash.blocking_erase(at, at + SECTOR).is_ok()
+            && self.flash.blocking_write(at, &page).is_ok()
         {
-            self.next_page ^= 1;
+            self.next_sector ^= 1;
             self.sequence = self.sequence.wrapping_add(1);
         }
     }
