@@ -19,7 +19,7 @@ USB detection by Android, Windows and iPhone, the jump to the built-in bootloade
 0x1209:0x0001, is only for private testing.
 
 The controller always presents the same USB description and never tries to guess which system it is
-plugged into. That is deliberate: see `docs/03-certification-and-ip.md`.
+plugged into. That is deliberate, so keep it that way.
 
 Hold View, Menu and Home for three seconds to start calibration. Circle both sticks, pull both triggers,
 then hold the same buttons again to save.
