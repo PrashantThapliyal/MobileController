@@ -1,7 +1,7 @@
 //! The USB gamepad: its descriptor and its report.
 //!
 //! There is one fixed descriptor for every host. The controller deliberately does not
-//! guess which operating system it is plugged into. That is deliberate.
+//! guess which operating system it is plugged into.
 
 use crate::buttons::{hat, Button};
 
