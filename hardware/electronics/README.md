@@ -1,9 +1,4 @@
-# Electronics, revision D
-
-**Do not make the right board yet.** `right-board.kicad_pcb` is out of date: its stick pads are wrong, and it still
-has the 10-way connector for the old port board. The right board's schematic and `design.py` are correct. It gets
-routed again once the final places of the stick and buttons are set. The left board had the same wrong stick pads,
-and that is fixed.
+# Electronics, revision E
 
 Three two-layer boards. There is one in each grip, and a small **port board** in a housing on
 the lower edge of the bridge, behind the charging port.
@@ -22,8 +17,15 @@ the lower edge of the bridge, behind the charging port.
 filters. The left board holds only its own controls, and a 16-way flex cable through the bridge joins the two.
 The sticks and triggers are magnetic (Hall effect), so nothing rubs and wears. The face buttons, D-pad and the
 four small buttons (Home, Menu, View and Share) are silicone membranes on printed contacts. The bumpers and rear
-levers press ordinary switches. The chip has four analog inputs for six signals, so two SGM3157 switches share
+buttons press ordinary switches. The chip has four analog inputs for six signals, so two SGM3157 switches share
 two of them between the triggers and the right stick.
+
+**Flex cable.** The bridge now stretches from 130 to 215 mm, so the two flex sockets move from about 150 to 240 mm apart.
+A standard 300 mm cable reaches, and about 150 mm of it must fold up inside the bridge when it is closed. That fold has not been
+drawn or tested.
+
+**Places.** The controls sit where `form.py` in the enclosure puts them. `design.py` holds a copy of those numbers, so change both.
+Both grip boards reach further down than the plain board in the 3D model, to carry the Home and Share buttons.
 
 **Charging.** The charger plugs into the port board, not the phone. Its current goes through two P-channel
 switches, Q2 and Q1, straight to the phone plug, and never crosses the other boards. An LDR6023C talks to the charger
@@ -42,11 +44,12 @@ right grip, so neither bends in use.
 ## What is checked
 
 - The netlist that KiCad reads back from each schematic equals the design data.
-- KiCad's rule check finds no unconnected pads, shorts or clearance errors on the left and port boards. It still
-  lists the following. The stock footprint libraries were not configured on the build machine. On the port board, J1
+- KiCad's rule check finds no unconnected pads, shorts or clearance errors on any of the three boards. It still
+  lists the following. The stock footprint libraries were not configured on the build machine. On the right board, C2
+  stands slightly inside the main chip's keep-out outline and one 0.1 mm piece of track leads nowhere. On the port board, J1
   stands slightly inside Q2's keep-out outline, and two silkscreen lines reach the board edge. Check these spacings
   with the assembler.
-- The pads and nets on the left and port boards equal the design data.
+- The pads and nets on all three boards equal the design data.
 - The pin table matches the firmware's pin assignment, and the firmware builds.
 
 No board has been made, and nothing here has carried current.
