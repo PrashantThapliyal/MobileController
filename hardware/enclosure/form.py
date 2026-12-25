@@ -1,74 +1,96 @@
-"""The outside form of the grip, as numbers. x away from the phone, y up, z towards the player."""
-import numpy as np
+"""The outside form of the grip, as numbers. x away from the phone, y up, z towards the player.
+The outline is one closed curve seen from the front. Face and back are two gently domed heights that roll over to meet at the outline,
+the way a console controller is moulded, so every edge under the hand has the same soft radius."""
+import numpy as np, functools
 from scipy.interpolate import PchipInterpolator as Pc, CubicSpline as Cs
-TOP,HEEL=52.0,-86.0
+from shapely import contains_xy, distance, points
+from shapely.geometry import Polygon, LineString, box as rect
+TOP,HEEL=49.0,-63.5
+BACK_LIP,FRONT_LIP=7,4.5      # how far each lip reaches past the slot's floor, over the phone
 def curve(*p): p=sorted(p); return Pc([a for a,_ in p],[b for _,b in p])
-def flow(*p): p=sorted(p); return Cs([a for a,_ in p],[b for _,b in p],bc_type="natural")   # softer than curve(): no flat spots
-# The numbers follow the rules in ergonomics.py, which also measures them.
-# The handle leans outwards 20 degrees, so the wrist stays in line with the forearm.
-X1=flow((52,45.4),(34,47),(12,49.6),(-12,52.2),(-36,54.6),(-58,56.2),(-74,56.2),(-86,55.4))
-X0=curve((52,-4.5),(45,-4.7),(37,-7),(-10,-7),(-39.5,-7),(-44,-3.4),(-50,3.2),(-58,12.4),(-66,19.4),(-75,24),(-86,26))
-# The face is level round the controls, then falls away, so the handle also leans back from the player.
-Z1=curve((52,18.6),(30,19),(-26,19),(-40,17.8),(-52,14),(-64,9.2),(-76,4.6),(-86,1.6))
-# The back is a slim shelf for the middle finger, then swells into the curl of the ring and little fingers.
-Z0=curve((52,-12.4),(34,-12.6),(18,-13.6),(2,-16.4),(-14,-20.2),(-30,-23.2),(-46,-24.8),(-60,-25),(-74,-24.4),(-86,-23.2))
-N_LEFT=curve((52,8),(-26,8),(-46,4.2),(-60,2.6),(-86,2.3))       # high = a crisp edge beside the phone
-N_RIGHT=curve((52,3.1),(20,3),(-30,2.7),(-86,2.3))
-N_PALM=curve((52,3.1),(36,2.9),(5,2.5),(-40,2.2),(-86,2.2))   # the outer back corner, which the palm wraps
+# From the top corner beside the phone, over the shoulder, down the outer side, round the handle's tip and back under the arch.
+OUTLINE=[(-7,45),(-5.4,48),(-1.5,49),(10,49),(21,48.8),(30,47.1),(38,43),(44.4,36.6),(49,28),(52.2,17),(54.8,4),(57.2,-10),(59.6,-24),(61,-37),(60.2,-48),(56,-57),(48.8,-62.4),(41,-63.5),(33.6,-61),(27.6,-55.8),(21.8,-50),(14.5,-46),(5,-43.6),(-3,-42.6),(-6,-41.6),(-7,-39)]
+_p=np.array(OUTLINE,float); _t=np.r_[0,np.cumsum(np.hypot(*np.diff(_p,axis=0).T)**.5)]
+_c=Cs(_t,_p,bc_type=((1,(0,1.2)),(1,(0,1.2))))(np.linspace(0,_t[-1],1600)); _c[:,0]=np.maximum(_c[:,0],-7)
+BODY=Polygon(_c)
+# Heights by y: face, back, and the line where the two meet.
+FACE=curve((49,17.5),(36,19),(10,20),(-18,20),(-32,18.6),(-44,15),(-54,9.2),(-63.5,3))
+BACK=curve((49,-12),(34,-12.4),(18,-13.6),(2,-17),(-14,-21.6),(-28,-25),(-42,-26.2),(-54,-25.9),(-63.5,-22))
+MEET=curve((49,3),(20,2.6),(-10,0),(-35,-3.5),(-63.5,-8))
+R_FACE=curve((49,15),(20,17),(-20,18),(-40,21),(-63.5,21))      # how far in from the outline each surface has finished rolling over
+R_BACK=curve((49,13),(20,16),(-10,20),(-40,23),(-63.5,23))
+P_FACE,P_BACK=2.5,2.35                                          # 2 is a plain quarter ellipse; more keeps the middle flatter
+R_PHONE=4.6                                                     # the small radius beside the phone
 # Where the thumb works: MAIN for the left stick and ABXY, SECOND for the right stick and D-pad.
-MAIN,SECOND,RING=(24.6,16.4),(15.5,-17),9.5
-# Pressed rarely, so they lie clear of both, and of the base of the thumb. The left grip has Share and View in the same places.
-SMALLS={"home":(12,-39.5),"menu":(25,-38)}
-# The rear lever runs the way the middle finger points, so short and long fingers both land on it.
-LEVER_LINE=[(38.5,20.6),(33,19),(27,16.8),(21,14.2),(15.5,11.4)]; LEVER_W=[9.4,10.6,11,10.6,9.4]; LEVER_PROUD=2.6
-BEND=-64
-LIP_FRONT,LIP_BACK=4.5,7      # how far each lip reaches past the slot's floor, over the phone
-def inset(y,R,top): 
-    u=np.clip((y-(top-R))/R,0,1); return R*(1-np.sqrt(np.maximum(1-u*u,0)))
-def box(y,grow=0.0,wall=False):
-    """x0, x1, z0, z1 of the section at height y; grow moves the whole skin out."""
-    top,heel=TOP+grow,HEEL-grow
-    yy=np.clip(y,HEEL,TOP)
-    x0,x1,z0,z1=float(X0(yy))-grow,float(X1(yy))+grow,float(Z0(yy))-grow,float(Z1(yy))+grow
-    x0+=inset(y,4,top); x1-=inset(y,17,top); z1-=inset(y,8,top); z0+=inset(y,10,top)
-    u=np.clip((BEND-y)/(BEND-heel),0,1); f=(1-u**2.1)**(1/2.1)
-    cx=(x0+x1)/2; cz=(z0+z1)/2
-    x0,x1=cx+(x0-cx)*f,cx+(x1-cx)*f; z0,z1=cz+(z0-cz)*f,cz+(z1-cz)*f
-    if wall: x0=max(x0,2.4)
-    return x0,x1,z0,z1
-def ring(b,y,N=24,left=None):
-    """Points round a section. Each quarter has its own roundness."""
-    yy=np.clip(y,HEEL,TOP); t=np.arange(N)/N*2*np.pi+np.pi/N; c,s=np.cos(t),np.sin(t)
-    n=np.where(c<0,left or float(N_LEFT(yy)),np.where(s<0,float(N_PALM(yy)),float(N_RIGHT(yy)))); g=lambda v:np.sign(v)*np.abs(v)**(2/n)
-    x0,x1,z0,z1=b; x,z=(x0+x1)/2+(x1-x0)/2*g(c),(z0+z1)/2+(z1-z0)/2*g(s)
+MAIN,SECOND,RING=(27.4,11.8),(18,-19),9.5
+# Pressed rarely. View and Menu sit by the phone, between the two main controls. Share and Home sit below. {left/right share places}
+SMALLS={"home":(29,-38),"menu":(7.6,-1)}
+# The rear button: a compact pad under the middle fingertip, tilted the way that finger points.
+REAR_AT,REAR_SIZE,REAR_TILT,REAR_PROUD=(30.5,15),(20,12),20,2.2
+@functools.lru_cache(None)
+def region(grow,wall):
+    """The outline moved out or in, and its edge without the straight side beside the phone."""
+    g=BODY.buffer(grow,quad_segs=32) if grow else BODY
+    if wall: g=g.intersection(rect(2.4,-200,200,200))
+    left=2.4 if wall else -7-grow; q=np.array(g.exterior.coords); far=q[:,0]>left+.02; k=int(np.argmax(far&~np.roll(far,1))); q=np.roll(q[:-1] if np.allclose(q[0],q[-1]) else q,-k,0); far=q[:,0]>left+.02
+    return g,LineString(q[far]),left
+def span(y,grow=0.0,wall=False):
+    g,_,_=region(grow,wall); lo,hi=g.bounds[1],g.bounds[3]; y=min(max(y,lo+.02),hi-.02); b=g.intersection(LineString([(-300,y),(300,y)])).bounds; return b[0],b[2]
+@functools.lru_cache(None)
+def edge_points(grow,wall):
+    _,e,_=region(grow,wall); n=int(e.length/.3); q=np.array([e.interpolate((i+.5)/n,normalized=True).coords[0] for i in range(n)]); return q,e.length/n
+def inside(x,y,grow,wall):
+    """How far points are from the outline. Between two edges the value eases over, so the skin has no ridge along the middle of the handle."""
+    _,e,_=region(grow,wall); d=distance(points(x,np.full(len(x),float(y))),e); q,ds=edge_points(grow,wall)
+    r2=(x[:,None]-q[None,:,0])**2+(y-q[None,:,1])**2; soft=((ds/np.maximum(r2,1e-4)**3).sum(1)/(3*np.pi/8))**-.2; k=np.clip((d-1)/2.5,0,1); k=k*k*(3-2*k); return d*(1-k)+soft*k
+def heights(x,y,grow=0.0,wall=False):
+    """Face and back height at points x of the section at height y."""
+    x=np.asarray(x,float); _,_,left=region(grow,wall); yy=np.clip(y,HEEL,TOP); d=inside(x,y,grow,wall); m=float(MEET(yy))
+    roll=lambda s,R,p:(1-np.clip(1-s/R,0,1)**p)**(1/p); l=roll(np.maximum(x-left,0),max(R_PHONE+min(grow,0)*.5,2.6),2.6)
+    return m+(float(FACE(yy))+grow-m)*roll(d,float(R_FACE(yy))+grow,P_FACE)*l, m+(float(BACK(yy))-grow-m)*roll(d,float(R_BACK(yy))+grow,P_BACK)*l
+def section(y,N=26,grow=0.0,wall=False):
+    """Closed curve of points round the grip at height y, closer together at its ends."""
+    x0,x1=span(y,grow,wall); t=np.arange(720)/720*2*np.pi; x=(x0+x1)/2+(x1-x0)/2*np.cos(t); f,b=heights(x,y,grow,wall); z=np.where(np.sin(t)>=0,f,b)
     # Beside the phone, the lip in front is shorter than the one behind: it holds the phone but keeps off the screen.
-    k=np.clip((z-3)/10,0,1); return np.c_[x+max(0,min(LIP_BACK-LIP_FRONT,-x0-LIP_FRONT))*k*k*(3-2*k)*np.clip(((x0+x1)/2-x)/((x1-x0)/2),0,1),z]
-OY=[51.97,51.4,50,48,45,41,36,28,16,2,-12,-26,-38,-47,-55,-62,-68.5,-74.5,-79,-82,-84,-85.2,-85.8,-85.98]
-IY=[49.4,48.4,46,42,36,24,8,-10,-26,-38,-48,-57,-65,-72,-78,-82]
+    if not wall: k=np.clip((z-3)/9,0,1); x=x+np.clip(-FRONT_LIP-grow-x0,0,BACK_LIP-FRONT_LIP)*k*k*(3-2*k)*np.clip((14-x)/21,0,1)
+    p=np.c_[x,z]; out=[]
+    for h in (slice(0,361),slice(360,721)):                    # face, then back, each with the same share of points. More where it bends
+        q=np.r_[p,p[:1]][h]; q=q[np.r_[True,np.hypot(*np.diff(q,axis=0).T)>1e-6]]; g=np.diff(q,axis=0); L=np.hypot(*g.T); a=np.unwrap(np.arctan2(g[:,1],g[:,0])); turn=np.r_[0,np.abs(np.diff(a))]
+        w=np.r_[0,np.cumsum(.5*L/L.sum()+.5*turn/turn.sum())]; u=(np.arange(N//2)+.5)/(N//2); out.append(np.c_[np.interp(u,w,q[:,0]),np.interp(u,w,q[:,1])])
+    return np.r_[out[0],out[1]]
+def box(y,grow=0.0,wall=False): p=section(y,96,grow,wall); return p[:,0].min(),p[:,0].max(),p[:,1].min(),p[:,1].max()
+def X1(y): return span(float(y))[1]
+def face_z(x,y): return float(heights([x],y)[0][0])
+def back_z(x,y): return float(heights([x],y)[1][0])
+OUT_Y=[48.97,48.2,46.4,43,38,30,18,4,-10,-22,-31,-37,-40.6,-42.4,-43.6,-45.2,-47.6,-50.8,-54.4,-58,-60.8,-62.6,-63.4]
+IN_Y=[46.5,45.2,42,36,24,8,-10,-24,-33,-38,-40.2,-42.4,-46,-51,-56,-59.4,-60.8]
 def loft_rows(kind,grow=0.0):
     r=[]
-    for y in (OY if kind=="out" else IY):
-        if kind=="out":
-            yy=y+(grow if y>40 else -grow if y<-76 else 0); r.append((yy,ring(box(yy,grow),y)))
-        else: r.append((y,ring(box(y,-2.4,True),y,left=min(5,float(N_LEFT(y))))))
+    for y in (OUT_Y if kind=="out" else IN_Y):
+        if kind=="out": yy=y+(grow if y>43 else -grow if y<-57 else 0); r.append((yy,section(yy,26,grow)))
+        else: r.append((y,section(y,20,-2.4,True)))
     return r
-TRIGGER_X=23.6; HINGE=(42.6,0.2); SWING=16      # degrees the trigger turns, which moves its tip about 7 mm
+def rear_outline(grow=0.0,n=48):
+    """Outline of the rear button, between a rectangle and an ellipse, grown by a gap on every side."""
+    t=np.arange(n)/n*2*np.pi; g=lambda v:np.sign(v)*np.abs(v)**(2/3.4); a=np.radians(REAR_TILT); u,v=(REAR_SIZE[0]/2+grow)*g(np.cos(t)),(REAR_SIZE[1]/2+grow)*g(np.sin(t))
+    return np.c_[REAR_AT[0]+u*np.cos(a)-v*np.sin(a),REAR_AT[1]+u*np.sin(a)+v*np.cos(a)]
+DY=TOP-52                                                       # the trigger hangs from the top edge
+TRIGGER_X,TRIGGER_HALF=21.2,13.0; HINGE=(42.6+DY,0.2); SWING=16      # degrees the trigger turns, which moves its tip about 7 mm
 def trigger_faces():
     """y of the trigger's front and back at height z: one long hollow for the fingertip, ending in a soft lip."""
-    smooth=lambda *p:(lambda q:Cs([a for a,_ in q],[b for _,b in q]))(sorted(p))
-    face=smooth((3,50.2),(-1,53.8),(-6,56),(-12,56.8),(-17,57.8),(-21,59.6))
-    back=curve((3,43.9),(-4,43.9),(-6.2,45.6),(-7.8,48.4),(-9.4,50.6),(-12,51.6),(-15,52.3),(-18,53.4),(-21,55))
+    smooth=lambda *p:(lambda q:Cs([a for a,_ in q],[b+DY for _,b in q]))(sorted(p))
+    face=smooth((3,50.4),(-1,53.8),(-6,56.2),(-12,57.2),(-17,58.6),(-21,60.8))
+    back=curve(*[(a,b+DY) for a,b in ((3,43.9),(-4,43.9),(-6.2,45.6),(-7.8,48.4),(-9.4,50.6),(-12,51.8),(-15,52.8),(-18,54.2),(-21,56.2))])
     return face,back
 def trigger_rows():
-    """Trigger, as slices from its root (z 3) to its tip."""
-    face,back=trigger_faces(); half=lambda z:(14.8-0.05*(3-z)-0.002*(3-z)**2)*(1-max(0,(-9.5-z)/11.6)**2.3)**(1/2.3)
+    """Trigger, as slices from its root (z 3) to its tip. It stays wide to the end and flares there."""
+    face,back=trigger_faces(); half=lambda z:(TRIGGER_HALF-0.02*(3-z))*(1-max(0,(-13-z)/8.1)**3)**(1/3)
     r=[]
     for z in (3,1.6,-0.6,-3.2,-5.4,-6.8,-8,-9.2,-10.8,-13,-15.2,-17,-18.4,-19.5,-20.3,-20.8,-21):
         f,b,h=float(face(z)),float(back(z)),float(half(z))
-        if z<-17: # rounds the tip
-            m=(f+b)/2; k=max(0.12,(1-((-17-z)/4.05)**2)**0.5); f,b=m+(f-m)*k,m+(b-m)*k
-        t=np.arange(24)/24*2*np.pi+np.pi/24; c,q=np.cos(t),np.sin(t); g=lambda v,n:np.sign(v)*np.abs(v)**(2/n)
-        r.append((z,np.c_[TRIGGER_X+h*g(c,3),(f+b)/2+(f-b)/2*g(q,3)]))
+        if z<-17: m=(f+b)/2; k=max(0.12,(1-((-17-z)/4.05)**2)**0.5); f,b=m+(f-m)*k,m+(b-m)*k      # rounds the tip
+        t=np.arange(24)/24*2*np.pi+np.pi/24; c,q=np.cos(t),np.sin(t); g=lambda v,n:np.sign(v)*np.abs(v)**(2/n); n=3+2*np.clip((z+9)/9,0,1)     # square at the root, so it fills its opening
+        r.append((z,np.c_[TRIGGER_X+h*g(c,n),(f+b)/2+(f-b)/2*g(q,n)]))
     return r
 def pulled(y,z,deg):
     """Where a point of the trigger goes when it is pulled."""
@@ -81,13 +103,3 @@ def trigger_opening(z,gap=0.6):
         y,h=pulled(back(Z),Z,d); o=np.argsort(h)
         if h.min()-.3<=z<=h.max()+.3: lo=min(lo,float(np.interp(z,h[o],y[o])))
     return lo-gap
-if __name__=="__main__":
-    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-    ys=np.linspace(HEEL+.1,51.9,300); B=np.array([box(y) for y in ys]); 
-    f,a=plt.subplots(1,3,figsize=(15,7))
-    a[0].plot(B[:,0],ys,B[:,1],ys); a[1].plot(B[:,2],ys,B[:,3],ys)
-    for y in (48,45,16,-12,-36,-53,-66,-76): 
-        p=ring(box(y),y,96); q=ring(box(y,-2.4,True),y,96,min(5,float(N_LEFT(y)))); a[2].plot(*np.r_[p,p[:1]].T); a[2].plot(*np.r_[q,q[:1]].T,"--")
-        d=min(np.hypot(*(p-k).T).min() for k in q); print(y,[round(v,1) for v in box(y)],"wall",round(d,2))
-    for x in a: x.set_aspect("equal"); x.grid()
-    plt.savefig("/tmp/form.png",dpi=70)

@@ -2,8 +2,8 @@
 
 ![The controller](docs/controller.webp)
 
-A telescopic controller with Hall sticks and triggers, two rear buttons, a Home button, pass-through charging and a
-3.5 mm headphone jack, for phones 110 to 185 mm long.
+A telescopic controller with Hall sticks and triggers, two rear buttons, a Home button and pass-through charging, for
+phones and small tablets 130 to 215 mm long and up to 11.5 mm thick.
 **Nothing here has been built or tested on real hardware yet.**
 
 | Folder | What is in it |

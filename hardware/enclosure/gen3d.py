@@ -1,13 +1,14 @@
 """Writes the 3D model source. Set CAD_PROJECT to choose the output folder."""
 import os
 import numpy as np
-from form import loft_rows, trigger_rows, trigger_opening, MAIN, SECOND, SMALLS, LEVER_LINE, LEVER_W, LEVER_PROUD, TRIGGER_X, SWING
+from form import face_z, back_z, loft_rows, trigger_rows, trigger_opening, MAIN, SECOND, SMALLS, rear_outline, REAR_AT, REAR_PROUD, TRIGGER_X, TRIGGER_HALF, HINGE, SWING, TOP, DY
 P=os.environ.get("CAD_PROJECT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "source"))+"/"
 os.makedirs(P,exist_ok=True)
 def w(n,s): open(P+n+".txt","w").write("partdown 2\n"+s.strip()+"\n")
 
-# One white, one graphite. Nothing else.
-WHITE='color "#f3f2ee"'; KEY='color "#e4e3de"'; GRAPH='color "#2f3033"'
+# Black, like the finished product. The parts that fingers press are a shade darker than the shell.
+SHELL='color "#2a2c30"'; KEY='color "#131417"'; DARK='color "#1b1c1f"'; PULL='color "#101113"'; GRAPH='color "#232427"'
+INK={"A":"#53c26a","B":"#ee4b4b","X":"#4d9cf5","Y":"#f6c243"}; MARK="#e9ebee"
 MADE='made by injection_mold\n  or made by print, material "PETG"'
 def loft(pfx,kind,grow=0.0):
     rows=loft_rows(kind,grow)
@@ -15,19 +16,13 @@ def loft(pfx,kind,grow=0.0):
     return sk,"["+", ".join(f"{pfx}{i}" for i in range(len(rows)))+"]"
 OUT_S,OUT_L=loft("o","out"); IN_S,IN_L=loft("i","in")
 # The line, seen from the front, where the bumper leaves the shell.
-def seam_line(d): return f"path([-9, {44.6+d}], line([33, {44.6+d}]), spline([[39, {43.5+d}], [44.6, {39.9+d}], [52, {33+d}]]), line([60, {33+d}]), line([60, 70]), line([-9, 70]))"
-# The trigger seen from above: wide at the root, narrower and rounded at the tip.
-def trig_hole(g,floor): return f"polygon([[{10.2-g}, 4.3], [{39.8+g}, 4.3], [{38.5+g}, {floor}], [{11.5-g}, {floor}]])"
-# A slim lever on the back of each grip. It runs the way the middle finger points, so short and long fingers both land on it.
-def blade(grow):
-    """Outline of the lever, grown by a gap on every side."""
-    P=np.array(LEVER_LINE); W=np.array(LEVER_W)/2+grow; T=np.gradient(P,axis=0); T/=np.hypot(*T.T)[:,None]; N=np.c_[-T[:,1],T[:,0]]
-    a=[P[i]+N[i]*W[i] for i in range(len(P))]; b=[P[i]-N[i]*W[i] for i in reversed(range(len(P)))]
-    r=0.5**0.5
-    tip=lambda i,s:[P[i]+(T[i]*s+N[i]*q)*W[i]*r if q else P[i]+T[i]*s*W[i] for q in (s,0,-s)] if s>0 else [P[i]+(-T[i]+N[i]*q)*W[i]*r if q else P[i]-T[i]*W[i] for q in (-1,0,1)]
-    pts=tip(0,-1)+a+tip(-1,1)+b
-    return "spline(["+", ".join(f"[{x:.2f}, {y:.2f}]" for x,y in pts)+"])"
-PADDLE,PADDLE_IN=blade(0.5),blade(0)
+BOARD_TOP_EDGE="[31, 35], [40, 27], [45.5, 12]"      # the board's outer top corner stays inside the shoulder
+SEAM=[(16,41.6),(23,41),(30,38.9),(36.4,35),(41.4,30),(45.4,25.4),(60,16)]      # runs beside the shoulder's curve, then leaves it
+def seam_line(d):
+    (x,y),*Q,(u,v)=SEAM; a=3.2+d; return f"path([{a}, {y+d}], line([{x}, {y+d}]), spline([{', '.join(f'[{a}, {b+d}]' for a,b in Q)}, [{u}, {v+d}]]), line([60, {v+d}]), line([60, 70]), line([{a}, 70]))"
+# A compact button on the back of each grip, under the middle fingertip.
+rear=lambda grow:"spline(["+", ".join(f"[{x:.2f}, {y:.2f}]" for x,y in rear_outline(grow))+"])"
+PADDLE,PADDLE_IN=rear(0.5),rear(0)
 # Charging port on the lower edge of the bridge, away from both hands. It sits in a housing that is part of the bridge
 # sleeve, in the middle for a 160 mm phone. u runs along the bridge, v into it.
 PORT_AT=(-81.5,-37.6)
@@ -42,10 +37,14 @@ B=BOARD_L/2
 PORT_OUTLINE=[(-B,3),(B,3),(B,3+BOARD_D),(-B,3+BOARD_D)]
 POD=(PORT_AT[0]-B-7.5,PORT_AT[0]+B+7.5)  # ends of the port housing, measured from the right grip
 COVER_SCREWS=[(PORT_AT[0]-B-3.8,-20),(PORT_AT[0]+B+3.8,-31)]
-SCREWS=[(5,35.2),(5,-33),(40,-46)]
+SCREWS=[(5,34.2),(5,-33),(42,-45.5)]
+def post(x,y,lo,hi):
+    """Bottom and height of a screw post that always ends inside the skin."""
+    P=[(x+a,y+b) for a in(-3,3) for b in(-3,3)]; lo=max([lo]+[back_z(*p)+1.3 for p in P]); return lo,min([hi]+[face_z(*p)-1.3 for p in P])-lo
+POST=[post(x,y,-26,16.8) for x,y in SCREWS]
 GRIP=f"""part "Grip shell" {{
   material "ABS"
-  {WHITE}
+  {SHELL}
   {MADE}
   param half: count = 1 in 0..1 "0 back, 1 front"
   param floor_gap: length = 12 in 10..12 "Phone slot opening"
@@ -57,22 +56,21 @@ GRIP=f"""part "Grip shell" {{
   body = loft({OUT_L})
 {IN_S}
   hollow = cut(loft: {IN_L})
-  sketch relief_plan on xy(16.4) {{ s = rect(29, 29, center: low, corner: 3) }}
-  relief = cut(relief_plan, depth: 13)
   // Shallow seats for the rubber lining, so the opening stays 12 mm high.
   sketch seat_plan on yz {{ s = rect(78, 2, center: [0, 3.2]) }}
   lining_seat = cut(seat_plan, depth: 5.6)
-  sketch front_seat_plan on yz {{ s = rect(61, 2, center: [7.5, 14.9]) }}
+  sketch front_seat_plan on yz {{ s = rect(70, 1.5, center: [0, 14.45]) }}
   front_seat = cut(front_seat_plan, depth: 3.1)
-  sketch slot_plan on yz {{ s = rect(79, floor_gap, center: [0, 3 + floor_gap / 2], corner: 2) }}
+  // why: the slot runs out at the top and the bottom, so a tablet taller than the grip can slide in.
+  sketch slot_plan on yz {{ s = rect(200, floor_gap, center: [0, 3 + floor_gap / 2]) }}
   phone_slot = cut(slot_plan, depth: 20)
   let screws = [{', '.join(f'[{a}, {b}]' for a,b in SCREWS)}]
-  sketch post_a on xy(-12.6) {{ s = circle(d: 6, center: screws[0]) }}
-  post_1 = extrude(post_a, 29.4)
-  sketch post_b on xy(-21.8) {{ s = circle(d: 6, center: screws[1]) }}
-  post_2 = extrude(post_b, 38.2)
-  sketch post_c on xy(-20.6) {{ s = circle(d: 6, center: screws[2]) }}
-  post_3 = extrude(post_c, 34.6)
+  sketch post_a on xy({POST[0][0]:.2f}) {{ s = circle(d: 6, center: screws[0]) }}
+  post_1 = extrude(post_a, {POST[0][1]:.2f})
+  sketch post_b on xy({POST[1][0]:.2f}) {{ s = circle(d: 6, center: screws[1]) }}
+  post_2 = extrude(post_b, {POST[1][1]:.2f})
+  sketch post_c on xy({POST[2][0]:.2f}) {{ s = circle(d: 6, center: screws[2]) }}
+  post_3 = extrude(post_c, {POST[2][1]:.2f})
   sketch pilot_plan on xy(5.5) {{ s = repeat(circle(d: 1.8), at: screws) }}
   pilots = cut(pilot_plan, depth: 14)
   sketch clear_plan on xy(seam_z) {{ s = repeat(circle(d: 2.5), at: screws) }}
@@ -98,31 +96,38 @@ TRIGGER_HOLE
   frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame rail = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
   frame push = place(origin: [0, 0, 0], z: [0, 1, 0], x: [1, 0, 0])
-  frame hinge = place(origin: [0, 42.6, 0.2], z: [1, 0, 0], x: [0, 1, 0])
+  frame hinge = place(origin: [0, {HINGE[0]}, {HINGE[1]}], z: [1, 0, 0], x: [0, 1, 0])
   frame stick_pivot = place(origin: [STICKX, 8], z: [0, 0, 1], x: [1, 0, 0])
 }}"""
 # Points on a circle round the trigger's hinge. 0 degrees is straight back.
-arc=lambda r,A: [f"[{42.6+r*np.sin(np.radians(a)):.3f}, {0.2-r*np.cos(np.radians(a)):.3f}]" for a in A]
-TRIG=[(4.3,42.2,15.4)]+[(z,round(min(trigger_opening(z),51),2),h) for z,h in ((0,15.3),(-3.5,15.2),(-5.6,15.1),(-7.4,15),(-9.4,14.9),(-12,14.9),(-14,14.9))]+[(-20,round(min(trigger_opening(-14),51),2),14.9)]
+arc=lambda r,A: [f"[{HINGE[0]+r*np.sin(np.radians(a)):.3f}, {0.2-r*np.cos(np.radians(a)):.3f}]" for a in A]
+TRIG=[(4.3,42.2+DY,TRIGGER_HALF+.6)]+[(z,round(min(trigger_opening(z),51+DY),2),round(TRIGGER_HALF+g,2)) for z,g in ((0,.5),(-3.5,.4),(-5.6,.3),(-7.4,.2),(-9.4,.1),(-12,.1),(-14,.1))]+[(-20,round(min(trigger_opening(-14),51+DY),2),round(TRIGGER_HALF+.1,2))]
 TRIG_S="\n".join(f"  sketch h{i} on xy({z}) {{ s = rect({2*h}, {74-f:.2f}, center: [{TRIGGER_X}, {(74+f)/2:.2f}], corner: 3) }}" for i,(z,f,h) in enumerate(TRIG))+"\n  trigger_hole = cut(loft: ["+", ".join(f"h{i}" for i in range(len(TRIG)))+"])"+f"""
   // Room for the trigger's skirt to turn in.
-  sketch skirt_room_plan on yz({TRIGGER_X+11.7}) {{ s = polygon([{", ".join(arc(10.1,range(-20,61,5)))}, [44, -4], [39, -4]]) }}
-  skirt_room = cut(skirt_room_plan, depth: 25.6)"""
+  sketch skirt_room_plan on yz({TRIGGER_X+TRIGGER_HALF-3.1:.2f}) {{ s = polygon([{", ".join(arc(10.1,range(-20,61,5)))}, [{44+DY}, -4], [{39+DY}, -4]]) }}
+  skirt_room = cut(skirt_room_plan, depth: {2*TRIGGER_HALF-4:.2f})"""
+def bevel(c,r0,r1,deep,name="rim"):
+    """A sloping rim round a stick's hole or the D-pad, cut to the height of the face there."""
+    z=face_z(*c); return f"""  sketch {name}_plan on xz({-c[1]}) {{ s = polygon([[{c[0]}, 40], [{c[0]+r1+4}, 40], [{c[0]+r1}, {z+.3:.2f}], [{c[0]+r0}, {z-deep:.2f}], [{c[0]}, {z-deep:.2f}]]) }}
+  {name} = cut({name}_plan, axis: y, at: {c[0]} mm)"""
 def grip(name,title,stick,ctrl,small,bridge):
+    ctrl=ctrl.replace("LIGHT",str([SMALLS["home"][0]+8,SMALLS["home"][1]])).replace("HOME",str(list(SMALLS["home"])))
     w(name,GRIP.replace("SMALL",small).replace("BRIDGE_PLAN",bridge).replace("TRIGGER_HOLE",TRIG_S).replace("Grip shell",title).replace("STICKX","%s, %s"%{"up":MAIN,"low":SECOND}[stick]).replace("STICK",stick).replace("CONTROLS",ctrl))
-grip("grip_right.part","Right grip shell","low","""  sketch face_plan on xy(40) { s = repeat(circle(d: 11), at: ring(center: up, d: 19, count: 4)) }
+grip("grip_right.part","Right grip shell","low",bevel(SECOND,10.2,12.4,1.7)+"""
+  sketch face_plan on xy(40) { s = repeat(circle(d: 11), at: ring(center: up, d: 19, count: 4)) }
   face_holes = cut(face_plan, depth: 29)
   sketch port_plan on yz(6) { s = rect(15, 7.6, center: [0, 7.4], corner: 2) }
   port_hole = cut(port_plan, depth: 13)
-  sketch light_plan on xy(40) { s = circle(d: 1.2, center: [19.6, -39.3]) }
+  sketch light_plan on xy(40) { s = circle(d: 1.2, center: LIGHT) }
   light_hole = cut(light_plan, depth: 29)
-  sketch home_plan on xy(40) { s = circle(d: 9.8, center: [12, -39.5]) }
-  home_hole = cut(home_plan, depth: 29)""",str([list(SMALLS["menu"])]),"rect(53, 8.4, center: [0, -6.2], corner: 2.6)")
-grip("grip_left.part","Left grip shell","up","""  sketch pad_plan on xy(40) { s = rect(24, 9, center: low, corner: 2.3) + rect(9, 24, center: low, corner: 2.3) }
+  sketch home_plan on xy(40) { s = circle(d: 9.8, center: HOME) }
+  home_hole = cut(home_plan, depth: 31)""",str([list(SMALLS["menu"])]),"rect(53, 8.4, center: [0, -6.2], corner: 2.6)")
+grip("grip_left.part","Left grip shell","up",bevel(MAIN,10.2,12.4,1.7)+"\n"+bevel(SECOND,14,15.4,.9,"well")+"""
+  sketch pad_plan on xy(40) { s = rect(24, 9, center: low, corner: 3.3) + rect(9, 24, center: low, corner: 3.3) }
   pad_hole = cut(pad_plan, depth: 29)""",str([list(p) for p in SMALLS.values()]),"rect(37, 4.4, center: [5, -6.2], corner: 0.8)")
 w("stick.part",f"""part "Thumbstick" {{
   material "ABS"
-  {GRAPH}
+  {DARK}
   {MADE}
   // The profile turns about the pivot, which is at the origin.
   sketch prof on xz {{ s = path([0, 10.9], line([3, 10.9]), line([8, 7]), line([sqrt(12.8 * 12.8 - 49), 7]), arc([4, sqrt(12.8 * 12.8 - 16)], radius: 12.8, way: ccw), line([3.7, 14.8]), line([8.2, 15.7]), arc([9.1, 16.7], radius: 1, way: ccw), line([9.1, 17.9]), arc([8.1, 18.9], radius: 1, way: ccw), line([0, 17.7])) }}
@@ -151,13 +156,14 @@ for L in "ABXY":
   material "ABS"
   {KEY}
   {MADE}
-  sketch a on xy(12.2) {{ s = circle(d: 12.4) }}
+  sketch a on xy(12.2) {{ s = circle(d: 12.2) }}
   flange = extrude(a, 1.4)
   // A gently domed cap.
   sketch b on xz {{ s = path([0, 13], line([5.15, 13]), line([5.15, 20.2]), arc([4.4, 20.95], radius: 0.75, way: ccw), arc([0, 21.3], radius: 28, way: ccw)) }}
   cap = revolve(b, axis: y)
   sketch t on xy(24) {{ s = text("{L}", height: 4.2, at: [0, -2.1], align: center) }}
   letter = cut(t, depth: 3.1)
+  color letter.floor "{INK[L]}"
   {SEAT}
 }}""")
 w("dpad.part",f"""part "Directional pad" {{
@@ -165,11 +171,11 @@ w("dpad.part",f"""part "Directional pad" {{
   {KEY}
   {MADE}
   let plus = formula(a, b, r, is: rect(a, b, corner: r) + rect(b, a, corner: r))
-  sketch a on xy(12.2) {{ s = plus(25, 10.4, 2) }}
+  sketch a on xy(12.2) {{ s = plus(25, 10.4, 3) }}
   flange = extrude(a, 1.4)
-  sketch b on xy(13) {{ s = plus(23.3, 8.3, 2) }}
+  sketch b on xy(13) {{ s = plus(23.3, 8.3, 3) }}
   cap = extrude(b, 8)
-  soft = fillet(edges(cap.end, cap.sides), 0.7)
+  soft = fillet(edges(cap.end, cap.sides), 1)
   sketch d on xz {{ s = path([0, 24], line([14, 24]), line([11, 21.2]), arc([0, 19.6], radius: 38, way: cw)) }}
   dish = cut(d, axis: y)
   {SEAT}
@@ -178,25 +184,26 @@ MARKS={"menu":"repeat(rect(2.7, 0.42), at: [[0, 0.9], [0, 0], [0, -0.9]])",
  "view":"rect(1.7, 1.7, center: [-0.4, 0.4]) - rect(1, 1, center: [-0.4, 0.4]) + rect(0.36, 1.5, center: [1.15, -0.4]) + rect(1.6, 0.36, center: [0.53, -1.15])",
  "share":"rect(2.7, 2, corner: 0.4) - circle(d: 1.1)",
  "home":"polygon([[-2.6, 0], [0, 2.4], [2.6, 0], [1.9, 0], [1.9, -2.2], [0.6, -2.2], [0.6, -0.6], [-0.6, -0.6], [-0.6, -2.2], [-1.9, -2.2], [-1.9, 0]])"}
-def small(name,title,d,mark):
+def small(name,title,d,mark,flange=None):
     w(name+".part",f"""part "{title}" {{
   material "ABS"
   {KEY}
   {MADE}
-  sketch a on xy(11.6) {{ s = circle(d: {d+2}) }}
+  sketch a on xy(11.6) {{ s = {flange or f"circle(d: {d+2})"} }}
   flange = extrude(a, 1.4)
   sketch b on xy(12.6) {{ s = circle(d: {d}) }}
   cap = extrude(b, 6.7)
   soft = fillet(edges(cap.end, cap.sides), 0.5)
   sketch m on xy(24) {{ s = {MARKS[mark]} }}
   icon = cut(m, depth: 5)
+  color icon.floor "{MARK}"
   {SEAT}
 }}""")
 small("small_menu","Menu button",5.4,"menu"); small("small_view","View button",5.4,"view"); small("small_share","Share button",5.4,"share")
-small("button_home","Home button",9.2,"home")
+small("button_home","Home button",9.2,"home","rect(11.2, 9.2, center: [0, 1], corner: 4.6)")   # flatter below, where the shell curves in
 w("bumper.part",f"""part "Bumper" {{
   material "ABS"
-  {KEY}
+  {PULL}
   {MADE}
 {OUT_S}
   // why: this is the shell's own skin, so the bumper is flush with it all round.
@@ -207,7 +214,7 @@ w("bumper.part",f"""part "Bumper" {{
   sketch plan_top on xy(30) {{ s = {seam_line(0)} }}
   keep_top = cut(loft: [plan, plan_top], outside: true)
   // Tongue that presses its switch on the board.
-  sketch b on xz(-50) {{ s = rect(7, 2.6, center: [14.5, 5.7]) }}
+  sketch b on xz({-(TOP-2)}) {{ s = rect(6, 2.6, center: [14.5, 5.9]) }}
   tongue = extrude(b, 10.8)
   frame seat = place(origin: [0, 0, 0], z: [0, 1, 0], x: [1, 0, 0])
 }}""")
@@ -216,26 +223,26 @@ T_S="\n".join(f"  sketch t{i} on xy({z}) {{ s = spline([{', '.join(f'[{a:.2f}, {
 SKIRT=", ".join(arc(9.7,range(4,49,4))+arc(8.5,range(48,3,-4)))
 w("trigger.part",f"""part "Trigger" {{
   material "ABS"
-  {KEY}
+  {PULL}
   {MADE}
 {T_S}
   // Starts level with the bumper, swells, dips where the finger rests, then flares at the tip.
-  lever = loft([{", ".join(f"t{i}" for i in range(len(T)))}])
+  pad = loft([{", ".join(f"t{i}" for i in range(len(T)))}])
   // Lightens it from inside the shell, so the wall stays thin enough to mould without sink marks.
-  sketch core on xz(-42) {{ s = rect(23.4, 7.4, center: [23.6, -1.6], corner: 1.5) }}
+  sketch core on xz({-(42+DY)}) {{ s = rect({2*TRIGGER_HALF-6.2:.2f}, 7.4, center: [{TRIGGER_X}, -1.6], corner: 1.5) }}
   hollow = cut(core, depth: 7)
   // A curved skirt behind the finger. It turns with the trigger, so the opening never shows the inside.
-  sketch skirt_plan on yz({TRIGGER_X-13.2}) {{ s = polygon([{SKIRT}]) }}
-  skirt = extrude(skirt_plan, 24.4)
-  frame hinge = place(origin: [0, 42.6, 0.2], z: [1, 0, 0], x: [0, 1, 0])
+  sketch skirt_plan on yz({TRIGGER_X-TRIGGER_HALF+1.6:.2f}) {{ s = polygon([{SKIRT}]) }}
+  skirt = extrude(skirt_plan, {2*TRIGGER_HALF-5.2:.2f})
+  frame hinge = place(origin: [0, {HINGE[0]}, {HINGE[1]}], z: [1, 0, 0], x: [0, 1, 0])
 }}""")
-P_S,P_L=loft("p","out",LEVER_PROUD)
-w("rear_button.part",f"""part "Rear lever" {{
+P_S,P_L=loft("p","out",REAR_PROUD)
+w("rear_button.part",f"""part "Rear button" {{
   material "ABS"
-  {GRAPH}
+  {PULL}
   {MADE}
 {P_S}
-  // why: the shell's own skin moved out a little, so the lever stands proud and still follows the curve of the grip.
+  // why: the shell's own skin moved out a little, so the button stands proud and still follows the curve of the grip.
   skin = loft({P_L})
 {IN_S}
   inside_cut = cut(loft: {IN_L})
@@ -244,7 +251,7 @@ w("rear_button.part",f"""part "Rear lever" {{
   outline = cut(loft: [a, b], outside: true)
   soft = fillet(edges(skin.sides, outline.walls), 1.3)
   // Stem that presses its switch on the back of the board.
-  sketch st on xy(-13.5) {{ s = circle(d: 4, center: [27, 16.8]) }}
+  sketch st on xy(-13.5) {{ s = circle(d: 4, center: [{REAR_AT[0]}, {REAR_AT[1]}]) }}
   stem = extrude(st, 13.5)
   {SEAT}
 }}""")
@@ -252,7 +259,7 @@ w("board.part",f"""part "Circuit board" {{
   material "FR4" (density: 1850 kg/m3)
   color "#2f7d5b"
   made by laser
-  sketch a on xy(2) {{ s = polygon([[8.8, 38], [33, 38], [42, 26], [44, 0], [45, -20], [43, -34], [35, -45], [8.8, -45], [8.8, -28.6], [4, -28.6], [4, 31], [8.8, 31]]) }}
+  sketch a on xy(2) {{ s = polygon([[8.8, 35], {BOARD_TOP_EDGE}, [48, -4], [49.5, -20], [49, -33], [38, -38.5], [8.8, -37.5], [8.8, -28.6], [4, -28.6], [4, 31], [8.8, 31]]) }}
   board = extrude(a, 1.6)
   {SEAT}
 }}""")
@@ -280,7 +287,7 @@ w("usb_port.part",f"""part "USB-C charging port" {{
 }}""")
 w("screw_cap.part",f"""part "Screw cap" {{
   material "ABS"
-  {WHITE}
+  {SHELL}
   {MADE}
   param x: length = 5
   param y: length = 35.2
@@ -313,18 +320,18 @@ w("liner.part",f'''part "Phone grip rubber" {{
   or made by print
   param tip: length = 10.4 in 10.4..15 "Height of the fin's tip. 10.4 at rest, higher when a phone bends it"
   // One soft lining that wraps the end of the phone: end pad, back pad and front pad with a fin. Open for the plug.
-  sketch a on yz {{ s = rect(77, 11.8, center: [0, 8.9], corner: 1.8) - rect(14, 8.6, center: [0, 7.4], corner: 2) }}
+  sketch a on yz {{ s = rect(66, 11.8, center: [2, 8.9], corner: 1.8) - rect(14, 8.6, center: [0, 7.4], corner: 2) }}
   pad = extrude(a, 1.4, down: true)
-  sketch b on yz(-0.7) {{ s = rect(76, 0.8, center: [0, 2.6]) }}
+  sketch b on yz(-0.7) {{ s = rect(65, 0.8, center: [2, 2.6]) }}
   back_pad = extrude(b, 4.7, down: true)
-  sketch c on yz(-0.7) {{ s = rect(59, 1.2, center: [7.5, 15.2]) }}
+  sketch c on yz(-0.7) {{ s = rect(66, 0.8, center: [0, 14.7]) }}
   front_pad = extrude(c, 2.2, down: true)
   // At rest a long fin reaches down to 7.4 above the back pad. It bends out of the way, so thin and thick phones are both held.
-  sketch f on xz(-37) {{ s = polygon([[-2.7, 15], [-1.8, 15], [-2.1, tip + 0.2], [-2.5, tip]]) }}
-  fin = extrude(f, 59)
+  sketch f on xz(-33) {{ s = polygon([[-2.7, 15], [-1.8, 15], [-2.1, tip + 0.2], [-2.5, tip]]) }}
+  fin = extrude(f, 50)
   // Fine ribs on the back pad for grip.
-  sketch h on xz(-38) {{ s = repeat(circle(d: 0.7), at: [[-5, 2.75], [-3.8, 2.75], [-2.6, 2.75]]) }}
-  ribs = extrude(h, 76)
+  sketch h on xz(-34) {{ s = repeat(circle(d: 0.7), at: [[-5, 2.75], [-3.8, 2.75], [-2.6, 2.75]]) }}
+  ribs = extrude(h, 65)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }}''')
 cavity=lambda g:f"rect({POD[1]-POD[0]-2*g:.2f}, {22.5+1.5-g:.2f}, center: [{sum(POD)/2:.2f}, {-37.6+(22.5+1.5-g)/2+g:.2f}], corner: {max(5-g,1):.2f})"
@@ -333,11 +340,11 @@ w("bridge_base.part",f'''part "Bridge sleeve" {{
   {GRAPH}
   made by injection_mold
   or made by print(process: "SLS")
-  param reach: length = 105 in 100..106 "Length outside the grip"
-  sketch a on yz(2.4) {{ s = rect(52.4, 7.8, center: [0, -6.2], corner: 2.4) }}
+  param reach: length = 124 in 116..125 "Length outside the grip"
+  sketch a on yz(2.4) {{ s = rect(52.4, 7.8, center: [0, -6.2], corner: 3.6) }}
   sleeve = extrude(a, reach + 2.4, down: true)
   // The port housing hangs below the sleeve, hidden under the phone. It moves with the right grip, so no charging wire bends.
-  sketch pod_plan on xy(-2.3) {{ s = rect({POD[1]-POD[0]}, 26, center: [{sum(POD)/2}, -24.6], corner: 5) }}
+  sketch pod_plan on xy(-2.3) {{ s = rect({POD[1]-POD[0]}, 26, center: [{sum(POD)/2}, -24.6], corner: 9) }}
   pod = extrude(pod_plan, 7.8, down: true)
   soft = fillet(edges(pod.start, pod.sides), 1.2)
   sketch room_plan on xy(-3.6) {{ s = {cavity(1.5)} }}
@@ -370,9 +377,9 @@ w("port_cover.part",f'''part "Port cover" {{
   {GRAPH}
   made by injection_mold
   or made by print(process: "SLS")
-  sketch a on xy(-10.1) {{ s = rect({POD[1]-POD[0]}, 26, center: [{sum(POD)/2}, -24.6], corner: 5) }}
+  sketch a on xy(-10.1) {{ s = rect({POD[1]-POD[0]}, 26, center: [{sum(POD)/2}, -24.6], corner: 9) }}
   shell_out = extrude(a, 4.3, down: true)
-  soft = fillet(edges(shell_out.end, shell_out.sides), 2.6)
+  soft = fillet(edges(shell_out.end, shell_out.sides), 3.9)
   sketch b on xy(-5) {{ s = {cavity(1.5)} }}
   room = cut(b, depth: 7.9)
   sketch c on xy(-13.5) {{ s = repeat(circle(d: 5), at: [{", ".join(f"[{a}, {b}]" for a,b in COVER_SCREWS)}]) }}
@@ -389,7 +396,7 @@ w("bridge_slide.part",f"""part "Bridge slide" {{
   // It sits above the middle, which leaves room in the sleeve for the charging port.
   material "1018 steel"
   {GRAPH}
-  param reach: length = 103 in 95..104 "Length outside the grip"
+  param reach: length = 122 in 115..124 "Length outside the grip"
   sketch a on yz(-2.4) {{ s = rect(36, 3.4, center: [5, -6.2]) - rect(34, 3.4, center: [5, -5.2]) }}
   slide = extrude(a, reach + 2.4)
   frame foot = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
@@ -398,15 +405,17 @@ w("phone.part",f'''part "Phone (example)" {{
   bought
   mass 200 g
   color "#1b1e26"
-  // rough: a 160 x 76 x 8.5 mm phone, for scale only.
-  param length: length = 160 in 110..185 "Phone length"
-  sketch a on xy(3.1) {{ s = rect(length, 76, corner: 10) }}
-  body = extrude(a, 8.5)
+  // rough: a 160 x 76 x 8.5 mm phone or a small tablet, for scale only.
+  param length: length = 160 in 130..215 "Length"
+  param width: length = 76 in 65..140 "Width"
+  param thick: length = 8.5 in 6..11.5 "Thickness"
+  sketch a on xy(3.1) {{ s = rect(length, width, corner: 10) }}
+  body = extrude(a, thick)
   soft = fillet(edges(body, horizontal), 1.2)
-  sketch s1 on xy(11.6) {{ s = rect(length - 6, 70, corner: 7) }}
+  sketch s1 on xy(3.1 + thick) {{ s = rect(length - 6, width - 6, corner: 7) }}
   screen = cut(s1, depth: 0.15)
   color screen.floor "#4a6fb5"
-  sketch c on xy(3.1) {{ s = rect(26, 26, center: [-length / 2 + 22, 20], corner: 7) }}
+  sketch c on xy(3.1) {{ s = rect(26, 26, center: [-length / 2 + 22, width / 2 - 18], corner: 7) }}
   camera = extrude(c, 3, down: true)
   sketch p on yz(length / 2) {{ s = rect(9.4, 3.4, center: [0, 7.4], corner: 1.6) }}
   port = cut(p, depth: 10)
@@ -424,6 +433,9 @@ w("screw.part",f'''part "Shell screw" {{
 }}''')
 # assembly
 parts=[]; joints=[]
+def lift(x,y):
+    """How far a button moves in or out, so that it stands equally proud of a curved face."""
+    return round(face_z(x,y)-19-(.7 if (x,y)==SECOND else 0),2)
 def side(sfx,mir,root,layout):
     m=", mirror: yz" if mir else ""
     g="grip_left" if mir else "grip_right"
@@ -440,25 +452,25 @@ def side(sfx,mir,root,layout):
     use(f"trigger_{sfx}","trigger"); joints.append(f'  joint pull_{sfx} = revolute(front_{sfx}.hinge, trigger_{sfx}.hinge, same_way: true, limit: {f"0..{SWING}" if mir else f"-{SWING}..0"} deg)')   # the mirrored side turns the other way
     use(f"rear_{sfx}","rear_button"); fx(f"rear_{sfx}")
     # Icons must not read backwards, so each side places its own unmirrored caps.
-    if mir: use("view","small_view"); fx("view",*SMALLS["menu"]); use("share","small_share"); fx("share",*SMALLS["home"])
-    else: use("menu","small_menu"); fx("menu",*SMALLS["menu"]); use("home","button_home"); fx("home",*SMALLS["home"]); use("ports","port_board"); fx("ports"); use("usb_port","usb_port"); fx("usb_port"); use("port_cover","port_cover"); fx("port_cover")
+    if mir: use("view","small_view"); fx("view",*SMALLS["menu"],lift(*SMALLS["menu"])); use("share","small_share"); fx("share",*SMALLS["home"],lift(*SMALLS["home"]))
+    else: use("menu","small_menu"); fx("menu",*SMALLS["menu"],lift(*SMALLS["menu"])); use("home","button_home"); fx("home",*SMALLS["home"],lift(*SMALLS["home"])); use("ports","port_board"); fx("ports"); use("usb_port","usb_port"); fx("usb_port"); use("port_cover","port_cover"); fx("port_cover")
     sx,sy=MAIN if mir else SECOND
     use(f"module_{sfx}","stick_module"); fx(f"module_{sfx}",sx,sy,fr="foot")
     use(f"stick_{sfx}","stick"); joints.append(f'  joint tilt_{sfx} = ball(front_{sfx}.stick_pivot, stick_{sfx}.pivot, same_way: true, limit: 18 deg, twist: false)')
-    if mir: use("dpad","dpad"); fx("dpad",*SECOND)
+    if mir: use("dpad","dpad"); fx("dpad",*SECOND,lift(*SECOND))
     else:
         for L,(x,y) in dict(a=(0,-1),b=(1,0),x=(-1,0),y=(0,1)).items():
-            use(f"key_{L}",f"button_{L}"); fx(f"key_{L}",MAIN[0]+9.5*x,MAIN[1]+9.5*y)
+            use(f"key_{L}",f"button_{L}"); fx(f"key_{L}",MAIN[0]+9.5*x,MAIN[1]+9.5*y,lift(MAIN[0]+9.5*x,MAIN[1]+9.5*y))
         use("plug","usb_plug"); fx("plug",0,0,7.4)
     for i,(x,y) in enumerate(SCREWS):
         use(f"screw_{sfx}{i}","screw"); fx(f"screw_{sfx}{i}",x,y)
         use(f"cap_{sfx}{i}","screw_cap",f", x: {x}, y: {y}"); fx(f"cap_{sfx}{i}")
 side("l",True,'  joint root = fixed(left_end, front_l.base, same_way: true)',0)
-side("r",False,'  joint stretch = prismatic(left_end_rail, front_r.rail, same_way: true, limit: 113..188, at: phone_length + 3)',1)
+side("r",False,'  joint stretch = prismatic(left_end_rail, front_r.rail, same_way: true, limit: 133..227, at: phone_length + 3)',1)
 fits="\n".join(f"  fit hold_{s}{i} = threaded(screw_{s}{i}, front_{s}, pitch: 1)" for s in "lr" for i in range(3))
-w("main.asm",'assembly "Mobile gaming controller" {\n  param phone_length: length = 160 in 110..185 "Phone length"\n  // Change the phone length to fit phones from 110 to 185 mm.\n  frame left_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [-1, 0, 0])\n  frame sleeve_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [1, 0, 0])\n  frame left_end_rail = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [1, 0, 0], x: [0, 1, 0])\n'+"\n".join(p for p in parts if p)+'\n  use sleeve = part("bridge_base.part")\n  use slide = part("bridge_slide.part")\n  use phone = part("phone.part", length: phone_length)\n'+"\n".join(joints)+'\n  joint sleeve_j = fixed(front_r.base, sleeve.foot, same_way: true)\n  joint slide_j = fixed(sleeve_end, slide.foot, same_way: true)\n  joint phone_j = fixed(world, phone.middle, same_way: true)\n'+fits+'\n}')
+w("main.asm",'assembly "Mobile gaming controller" {\n  param phone_length: length = 160 in 130..215 "Phone or tablet length"\n  param phone_width: length = 76 in 65..140 "Phone or tablet width"\n  param phone_thick: length = 8.5 in 6..11.5 "Phone or tablet thickness"\n  // Phones and tablets from 130 to 215 mm long fit. The slots are open at the top and bottom, so the width is free.\n  frame left_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [-1, 0, 0])\n  frame sleeve_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [1, 0, 0])\n  frame left_end_rail = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [1, 0, 0], x: [0, 1, 0])\n'+"\n".join(p for p in parts if p)+'\n  use sleeve = part("bridge_base.part")\n  use slide = part("bridge_slide.part")\n  use phone = part("phone.part", length: phone_length, width: phone_width, thick: phone_thick)\n'+"\n".join(joints)+'\n  joint sleeve_j = fixed(front_r.base, sleeve.foot, same_way: true)\n  joint slide_j = fixed(sleeve_end, slide.foot, same_way: true)\n  joint phone_j = fixed(world, phone.middle, same_way: true)\n'+fits+'\n}')
 import json,datetime
-json.dump({"v":1,"createdOnFiles":{"v":1,"at":"2026-12-24T17:35:00Z"},"title":"Mobile gaming controller","units":"engineering","couldInjure":False,"hideNote":True,"risks":[],"suggest":[{"title":"Try it","about":"Stretch it over a phone and press keys"},{"title":"Build it","about":"Print a fit sample and assemble it"},{"title":"Simulate drop","about":"Estimate: a 1 m fall onto a grip corner"}]},open(P+"design.json","w"))
+json.dump({"v":1,"createdOnFiles":{"v":1,"at":"2026-12-24T17:35:00Z"},"title":"Mobile gaming controller","units":"engineering","couldInjure":False,"hideNote":True,"risks":[],"suggest":[{"title":"Try it","about":"Stretch it over a phone or tablet"},{"title":"Build it","about":"Print a fit sample and assemble it"},{"title":"Simulate drop","about":"Estimate: a 1 m fall onto a grip corner"}]},open(P+"design.json","w"))
 
 G=[{"box":[45,84,14],"at":[24.5,0,11]},{"box":[7,84,1.8],"at":[-3.5,0,2]}]
 sp=lambda k,d,r: {"spring":k,"damping":d,"rest":r}
@@ -467,14 +479,14 @@ J={k:{"spring":"1.2 N/mm","damping":"0.004 N·s/mm","rest":0} for k in keys+["bu
 J.update({k:{"spring":"6 N·mm/deg","damping":"0.15 N·mm·s/deg","rest":0} for k in ("pull_l","pull_r")})
 J["stretch"]={"friction":"6 N"}
 T={"title":"Try it","about":"Load a phone and work the controls","show":"world","format":"3.156","physics":8,"result":"simulated","place":"desk",
-"design":{"fixed":True,"loose":["phone"],"hollow":["front_l","front_r","back_l","back_r"],"standIns":{"plug":[],"pad_l":[],"pad_r":[],"front_l":[{**g,"at":[-g["at"][0],0,g["at"][2]]} for g in G],"front_r":G,"bumper_l":[{"box":[46,6,12],"at":[-19,48.4,11]}],"bumper_r":[{"box":[46,6,12],"at":[19,48.4,11]}],"trigger_l":[{"box":[24,6,4],"at":[-25,54,-4]}],"trigger_r":[{"box":[24,6,4],"at":[25,54,-4]}]}},"joints":J,
+"design":{"fixed":True,"loose":["phone"],"hollow":["front_l","front_r","back_l","back_r"],"standIns":{"plug":[],"pad_l":[],"pad_r":[],"front_l":[{**g,"at":[-g["at"][0],0,g["at"][2]]} for g in G],"front_r":G,"bumper_l":[{"box":[28,6,10],"at":[-10,47.4,10]}],"bumper_r":[{"box":[28,6,10],"at":[10,47.4,10]}],"trigger_l":[{"box":[20,6,4],"at":[-TRIGGER_X,54,-4]}],"trigger_r":[{"box":[20,6,4],"at":[TRIGGER_X,54,-4]}]}},"joints":J,
 "camera":{"from":[12,42],"at":[0,0,20],"span":340},
 "scenes":[
- {"title":"Work the controls","seconds":5,"expect":["design stays upright"],"inputs":["110 mm <= main.phone_length <= 185 mm"],"steps":[
+ {"title":"Work the controls","seconds":5,"expect":["design stays upright"],"inputs":["130 mm <= main.phone_length <= 200 mm"],"steps":[
   {"t":0.3,"for":0.8,"push":["stick_l",0,0,22],"force":["0.4 N","0.4 N",0],"hand":False,"button":"Push the left stick"},
   {"t":1.4,"for":0.5,"drive":"key_a_j","to":-1,"hand":False,"button":"Press A"},
   {"t":2.2,"for":0.6,"drive":"pull_r","to":-SWING,"hand":False,"button":"Pull the trigger","camera":{"from":[150,30]}}]},
- {"title":"Take the phone out","seconds":6,"expect":["design stays upright"],"inputs":["110 mm <= main.phone_length <= 185 mm"],"steps":[
+ {"title":"Take the phone out","seconds":6,"expect":["design stays upright"],"inputs":["130 mm <= main.phone_length <= 200 mm"],"steps":[
   {"t":0.3,"for":1.2,"drive":"stretch","to":"phone_open","hold":999,"hand":False,"button":"Pull the grips apart"},
   {"t":1.8,"for":0.7,"carry":"phone","to":[9,0,0.4],"lift":0,"hand":False,"hold":0.3,"button":"Lift the phone out"},
   {"t":2.8,"for":1.4,"carry":"phone","to":[9,0,70],"lift":0,"hold":1.2,"hand":False}]}],
