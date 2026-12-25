@@ -1,7 +1,7 @@
 # Electronics, revision C
 
-Three two-layer boards. There is one in each grip, and a small **port board** in the lower inner corner of the
-right grip, behind the charging port and the headphone jack.
+Three two-layer boards. There is one in each grip, and a small **port board** in a housing on
+the lower edge of the bridge, behind the charging port and the headphone jack.
 
 | File | What it is |
 | --- | --- |
@@ -35,7 +35,8 @@ sound to an ES8156 converter beside the jack. It is sound out only, with no micr
 for a moment when a plug goes in or comes out.
 
 **Port cable.** Ten wires join the port board to the right board, pin 1 to pin 1: 5 V, 3.3 V, USB data, three sound
-lines, the plug-inserted contact and two grounds.
+lines, the plug-inserted contact and two grounds. It runs about 80 mm through a duct in the bridge sleeve, beside the eight
+wires to the phone's plug. The sleeve is fixed to the right grip, so neither bends in use.
 
 ## What is checked
 
@@ -62,7 +63,9 @@ No board has been made, and nothing here has carried current.
 6. Order the membrane contacts with a carbon or gold finish.
 7. Check the pin order of the SGM3157, HAL49E, crystal and flash chip against their data sheets. The usual pin orders
    were used. The BY25Q80 flash was nearly out of stock. W25Q16JV is a common substitute in the same narrow package.
-8. Measure the charger voltage on the first board and check that it stays below the limits of the regulators and the SMF22A diodes.
+8. Check that USB data still works well over the longer path: phone plug to port board and back, about 160 mm of cable.
+   Check the temperature inside the port housing while charging at 18 W.
+9. Measure the charger voltage on the first board and check that it stays below the limits of the regulators and the SMF22A diodes.
 
 ## Rebuild
 

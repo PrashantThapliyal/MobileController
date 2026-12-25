@@ -3,8 +3,8 @@
 gen_schematic.py and gen_pcb.py both read this file, so the drawing and the board
 cannot disagree. The grip boards are placed in the grip's own frame from the 3D model (mm, x
 away from the phone, y up, seen from the front). gen_pcb.py mirrors x for the left grip.
-The port board sits at 45 degrees in the right grip, so it has its own frame: x runs along the
-grip's slanted inner edge, away from the phone, and y runs from that edge into the grip.
+The port board sits in the bridge, so it has its own frame: x runs along the bridge towards the
+right grip, and y runs from the bridge's lower edge inwards.
 """
 from dataclasses import dataclass, field
 

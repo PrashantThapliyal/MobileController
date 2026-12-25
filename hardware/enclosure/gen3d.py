@@ -30,15 +30,18 @@ def blade(grow):
     pts=tip(0,-1)+a+tip(-1,1)+b
     return "spline(["+", ".join(f"[{x:.2f}, {y:.2f}]" for x,y in pts)+"])"
 PADDLE,PADDLE_IN=blade(0.5),blade(0)
-# Charging port and headphone jack, side by side on the slanted inner edge under the phone. u runs along that edge, v into the grip.
-PORT_AT=(6.5,-54.5); K=0.5**0.5
+# Charging port and headphone jack, side by side on the lower edge of the bridge, away from both hands. They sit in a
+# housing that is part of the bridge sleeve, in the middle for a 160 mm phone. u runs along the bridge, v into it.
+PORT_AT=(-84.5,-37.6)
 def uv(u,v,z=None):
-    x,y=PORT_AT[0]+(u+v)*K,PORT_AT[1]+(v-u)*K
-    return f"[{x:.3f}, {y:.3f}]" if z is None else f"[{x:.3f}, {y:.3f}, {z}]"
+    x,y=PORT_AT[0]+u,PORT_AT[1]+v
+    return f"[{x:.3f}, {y:.3f}]" if z is None else f"[{x:.3f}, {y:.3f}, {z:.2f}]"
 def patch(u0,u1,v0,v1): return f"polygon([{uv(u0,v0)}, {uv(u1,v0)}, {uv(u1,v1)}, {uv(u0,v1)}])"
-USB_U,JACK_U,BOARD_TOP=-4.4,6.2,-4.4
+USB_U,JACK_U,BOARD_TOP=-4.4,6.2,-8.65
 USB_Z,JACK_Z=BOARD_TOP+1.6,BOARD_TOP+2.55
 PORT_OUTLINE=[(-12,7.8),(-9.4,3),(18,3),(18,22),(-12,22)]
+POD=(-103.5,-59.5)                     # ends of the port housing, measured from the right grip
+COVER_SCREWS=[(-100,-20),(-63,-31)]
 SCREWS=[(5,35.2),(5,-33),(40,-46)]
 GRIP=f"""part "Grip shell" {{
   material "ABS"
@@ -56,6 +59,11 @@ GRIP=f"""part "Grip shell" {{
   hollow = cut(loft: {IN_L})
   sketch relief_plan on xy(16.4) {{ s = rect(29, 29, center: [18, -10.5], corner: 3) }}
   relief = cut(relief_plan, depth: 13)
+  // Shallow seats for the rubber lining, so the opening stays 12 mm high.
+  sketch seat_plan on yz {{ s = rect(78, 2, center: [0, 3.2]) }}
+  lining_seat = cut(seat_plan, depth: 5.6)
+  sketch front_seat_plan on yz {{ s = rect(61, 2, center: [7.5, 14.9]) }}
+  front_seat = cut(front_seat_plan, depth: 4.3)
   sketch slot_plan on yz {{ s = rect(79, floor_gap, center: [0, 3 + floor_gap / 2], corner: 2) }}
   phone_slot = cut(slot_plan, depth: 20)
   let screws = [{', '.join(f'[{a}, {b}]' for a,b in SCREWS)}]
@@ -71,7 +79,7 @@ GRIP=f"""part "Grip shell" {{
   clears = cut(clear_plan, depth: 10)
   sketch head_plan on xy(-7) {{ s = repeat(circle(d: 5), at: screws) }}
   heads = cut(head_plan, depth: 30)
-  sketch bridge_plan on yz(3) {{ s = rect(53, 8.4, center: [0, -6.2], corner: 2.6) }}
+  sketch bridge_plan on yz(3) {{ s = BRIDGE_PLAN }}
   bridge_pocket = cut(bridge_plan, depth: 25)
   sketch stick_plan on xy(40) {{ s = circle(d: 20.4, center: STICK) }}
   stick_hole = cut(stick_plan, depth: 29)
@@ -95,8 +103,8 @@ TRIGGER_HOLE
 }}"""
 TRIG=[(4.3,42.2,15.4),(0,42.2,15.3),(-3.5,42.2,15.1),(-5.6,43,14.9),(-7.4,45.4,14.8),(-9.4,48.4,14.7),(-12,50,14.5),(-20,51.5,14.5)]
 TRIG_S="\n".join(f"  sketch h{i} on xy({z}) {{ s = rect({2*h}, {74-f:.2f}, center: [25, {(74+f)/2:.2f}], corner: 3) }}" for i,(z,f,h) in enumerate(TRIG))+"\n  trigger_hole = cut(loft: ["+", ".join(f"h{i}" for i in range(len(TRIG)))+"])"
-def grip(name,title,stick,ctrl,small):
-    w(name,GRIP.replace("SMALL",small).replace("TRIGGER_HOLE",TRIG_S).replace("Grip shell",title).replace("STICKX",{"up":"25, 24","low":"18.5, -11"}[stick]).replace("STICK",stick).replace("CONTROLS",ctrl))
+def grip(name,title,stick,ctrl,small,bridge):
+    w(name,GRIP.replace("SMALL",small).replace("BRIDGE_PLAN",bridge).replace("TRIGGER_HOLE",TRIG_S).replace("Grip shell",title).replace("STICKX",{"up":"25, 24","low":"18.5, -11"}[stick]).replace("STICK",stick).replace("CONTROLS",ctrl))
 grip("grip_right.part","Right grip shell","low","""  sketch face_plan on xy(40) { s = repeat(circle(d: 11), at: ring(center: up, d: 19, count: 4)) }
   face_holes = cut(face_plan, depth: 29)
   sketch port_plan on yz(6) { s = rect(15, 7.6, center: [0, 7.4], corner: 2) }
@@ -104,15 +112,9 @@ grip("grip_right.part","Right grip shell","low","""  sketch face_plan on xy(40) 
   sketch light_plan on xy(40) { s = circle(d: 1.2, center: [21.8, -33]) }
   light_hole = cut(light_plan, depth: 29)
   sketch home_plan on xy(40) { s = circle(d: 9.8, center: [15, -33]) }
-  home_hole = cut(home_plan, depth: 29)
-  // The jack's round barrel and the charging port come out under the phone, away from the palm.
-  jack_hole = cut(along: [%s, %s], d: 5.6)
-  usb_end_a = cut(along: [%s, %s], d: 3.7)
-  usb_end_b = cut(along: [%s, %s], d: 3.7)
-  sketch usb_plan on xy(%.2f) { s = %s }
-  usb_hole = cut(usb_plan, depth: 3.7)""" % (uv(JACK_U,-12,JACK_Z),uv(JACK_U,4,JACK_Z),uv(USB_U-2.95,-12,USB_Z),uv(USB_U-2.95,4,USB_Z),uv(USB_U+2.95,-12,USB_Z),uv(USB_U+2.95,4,USB_Z),USB_Z+1.85,patch(USB_U-2.95,USB_U+2.95,-12,4)),"[[27, -33]]")
+  home_hole = cut(home_plan, depth: 29)""","[[27, -33]]","rect(53, 8.4, center: [0, -6.2], corner: 2.6)")
 grip("grip_left.part","Left grip shell","up","""  sketch pad_plan on xy(40) { s = rect(24, 9, center: low, corner: 2.3) + rect(9, 24, center: low, corner: 2.3) }
-  pad_hole = cut(pad_plan, depth: 29)""","[[15, -33], [27, -33]]")
+  pad_hole = cut(pad_plan, depth: 29)""","[[15, -33], [27, -33]]","rect(37, 4.4, center: [5, -6.2], corner: 0.8)")
 w("stick.part",f"""part "Thumbstick" {{
   material "ABS"
   {GRAPH}
@@ -306,41 +308,91 @@ w("usb_plug.part",f'''part "USB-C plug" {{
   carrier = extrude(c, 4)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }}''')
-w("liner.part",f'''part "Phone pad" {{
+w("liner.part",f'''part "Phone grip rubber" {{
   material "TPU"
   {GRAPH}
   made by injection_mold
   or made by print
-  // Soft pad between the phone's end and the slot, open for the plug.
-  sketch a on yz {{ s = rect(77, 11, center: [0, 9], corner: 2) - rect(14, 8.6, center: [0, 7.4], corner: 2) }}
+  param tip: length = 10.4 in 10.4..15 "Height of the fin's tip. 10.4 at rest, higher when a phone bends it"
+  // One soft lining that wraps the end of the phone: end pad, back pad and front pad with a fin. Open for the plug.
+  sketch a on yz {{ s = rect(77, 11.8, center: [0, 8.9], corner: 1.8) - rect(14, 8.6, center: [0, 7.4], corner: 2) }}
   pad = extrude(a, 1.4, down: true)
-  sketch g on yz(-0.9) {{ s = repeat(rect(1.2, 9, center: [0, 9]), at: [[-28, 0], [-20, 0], [20, 0], [28, 0]]) }}
-  grooves = cut(g, depth: 2)
+  sketch b on yz(-0.7) {{ s = rect(76, 0.8, center: [0, 2.6]) }}
+  back_pad = extrude(b, 4.7, down: true)
+  sketch c on yz(-0.7) {{ s = rect(59, 1.2, center: [7.5, 15.2]) }}
+  front_pad = extrude(c, 3.4, down: true)
+  // At rest a long fin reaches down to 7.4 above the back pad. It bends out of the way, so thin and thick phones are both held.
+  sketch f on xz(-37) {{ s = polygon([[-4.1, 15], [-3.1, 15], [-1.8, tip + 0.2], [-2.3, tip]]) }}
+  fin = extrude(f, 59)
+  // Fine ribs on the back pad for grip.
+  sketch h on xz(-38) {{ s = repeat(circle(d: 0.7), at: [[-5, 2.75], [-3.8, 2.75], [-2.6, 2.75]]) }}
+  ribs = extrude(h, 76)
   frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }}''')
+cavity=lambda g:f"rect({POD[1]-POD[0]-2*g:.2f}, {22.5+1.5-g:.2f}, center: [{sum(POD)/2:.2f}, {-37.6+(22.5+1.5-g)/2+g:.2f}], corner: {max(5-g,1):.2f})"
 w("bridge_base.part",f'''part "Bridge sleeve" {{
   material "PA12" (density: 1300 kg/m3)
   {GRAPH}
   made by injection_mold
   or made by print(process: "SLS")
-  param reach: length = 107 in 100..108 "Length outside the grip"
-  sketch a on yz(-2.4) {{ s = rect(52.4, 7.8, center: [0, -6.2], corner: 2.4) }}
-  sleeve = extrude(a, reach + 2.4)
+  param reach: length = 105 in 100..106 "Length outside the grip"
+  sketch a on yz(2.4) {{ s = rect(52.4, 7.8, center: [0, -6.2], corner: 2.4) }}
+  sleeve = extrude(a, reach + 2.4, down: true)
+  // The port housing hangs below the sleeve, hidden under the phone. It moves with the right grip, so no charging wire bends.
+  sketch pod_plan on xy(-2.3) {{ s = rect({POD[1]-POD[0]}, 26, center: [{sum(POD)/2}, -24.6], corner: 5) }}
+  pod = extrude(pod_plan, 7.8, down: true)
+  soft = fillet(edges(pod.start, pod.sides), 1.2)
+  sketch room_plan on xy(-3.6) {{ s = {cavity(1.5)} }}
+  room = cut(room_plan, depth: 20)
   // Channel for the slide, open at the far end.
-  sketch b on yz(reach + 5) {{ s = rect(46.4, 3.8, center: [0, -6.2]) }}
-  channel = cut(b, depth: reach - 3)
-  sketch d on xy(-2.3) {{ s = slot(from: [30, 0], to: [reach - 14, 0], width: 14) }}
+  sketch b on yz(-8) {{ s = rect(36.4, 3.8, center: [5, -6.2]) }}
+  channel = cut(b, depth: reach)
+  // Duct for the wires from the ports to the right grip.
+  sketch duct_plan on yz(5) {{ s = rect(9.2, 4.6, center: [-19.8, -6.2], corner: 1) }}
+  duct = cut(duct_plan, depth: {-POD[1]+8})
+  jack_hole = cut(along: [{uv(JACK_U,-5,JACK_Z)}, {uv(JACK_U,2.4,JACK_Z)}], d: 5.6)
+  usb_end_a = cut(along: [{uv(USB_U-2.95,-5,USB_Z)}, {uv(USB_U-2.95,2.4,USB_Z)}], d: 3.7)
+  usb_end_b = cut(along: [{uv(USB_U+2.95,-5,USB_Z)}, {uv(USB_U+2.95,2.4,USB_Z)}], d: 3.7)
+  sketch usb_plan on xy({USB_Z+1.85:.2f}) {{ s = {patch(USB_U-2.95,USB_U+2.95,-5,2.4)} }}
+  usb_hole = cut(usb_plan, depth: 3.7)
+  // Ribs that the board rests on.
+  sketch rib_plan on xy({BOARD_TOP}) {{ s = {patch(-13.4,-11.4,9,21)} + {patch(17.3,19.4,10,21)} }}
+  ribs = extrude(rib_plan, 5.4)
+  sketch d on xy(-2.3) {{ s = slot(from: [-30, 5], to: [14 - reach, 5], width: 14) }}
   relief = cut(d, depth: 0.5)
+  // Two screws hold the cover. Their heads are on the phone side, so none shows in use.
+  sketch screw_plan on xy(5) {{ s = repeat(circle(d: 2.4), at: [{", ".join(f"[{a}, {b}]" for a,b in COVER_SCREWS)}]) }}
+  screw_holes = cut(screw_plan, depth: 20)
   frame foot = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}}''')
+w("port_cover.part",f'''part "Port cover" {{
+  material "PA12" (density: 1300 kg/m3)
+  {GRAPH}
+  made by injection_mold
+  or made by print(process: "SLS")
+  sketch a on xy(-10.1) {{ s = rect({POD[1]-POD[0]}, 26, center: [{sum(POD)/2}, -24.6], corner: 5) }}
+  shell_out = extrude(a, 4.3, down: true)
+  soft = fillet(edges(shell_out.end, shell_out.sides), 2.6)
+  sketch b on xy(-5) {{ s = {cavity(1.5)} }}
+  room = cut(b, depth: 7.9)
+  sketch c on xy(-13.5) {{ s = repeat(circle(d: 5), at: [{", ".join(f"[{a}, {b}]" for a,b in COVER_SCREWS)}]) }}
+  posts = extrude(c, 3.4)
+  sketch d on xy(-5) {{ s = repeat(circle(d: 1.6), at: [{", ".join(f"[{a}, {b}]" for a,b in COVER_SCREWS)}]) }}
+  pilots = cut(d, depth: 8)
+  // Ribs that press the board against the sleeve.
+  sketch rib_plan on xy(-13.5) {{ s = {patch(-13.4,-11.4,10,20)} + {patch(17.3,19.4,3.6,7)} }}
+  ribs = extrude(rib_plan, {BOARD_TOP-1.2+13.5:.2f})
+  {SEAT}
 }}''')
 w("bridge_slide.part",f"""part "Bridge slide" {{
   // why: a nylon slide this thin sagged several mm in the first load run. Folded steel is stiffer, and cheaper than aluminium.
+  // It sits above the middle, which leaves room in the sleeve for the ports.
   material "1018 steel"
   {GRAPH}
   param reach: length = 103 in 95..104 "Length outside the grip"
-  sketch a on yz(-2.4) {{ s = rect(46, 3.4, center: [0, -6.2]) - rect(44, 3.4, center: [0, -5.2]) }}
+  sketch a on yz(-2.4) {{ s = rect(36, 3.4, center: [5, -6.2]) - rect(34, 3.4, center: [5, -5.2]) }}
   slide = extrude(a, reach + 2.4)
-  frame foot = place(origin: [0, 0, 0], z: [0, 0, 1], x: [-1, 0, 0])
+  frame foot = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
 }}""")
 w("phone.part",f'''part "Phone (example)" {{
   bought
@@ -383,13 +435,13 @@ def side(sfx,mir,root,layout):
     use(f"front_{sfx}",g,", half: 1"); joints.append(root)
     use(f"back_{sfx}",g,", half: 0"); fx(f"back_{sfx}",fr="base")
     use(f"board_{sfx}","board"); fx(f"board_{sfx}")
-    use(f"pad_{sfx}","liner"); fx(f"pad_{sfx}")
+    use(f"pad_{sfx}","liner",", tip: 11.65"); fx(f"pad_{sfx}")
     use(f"bumper_{sfx}","bumper"); joints.append(f'  joint bump_{sfx} = prismatic(front_{sfx}.push, bumper_{sfx}.seat, same_way: true, limit: -0.6..0)')
     use(f"trigger_{sfx}","trigger"); joints.append(f'  joint pull_{sfx} = revolute(front_{sfx}.hinge, trigger_{sfx}.hinge, same_way: true, limit: -9..0 deg)')
     use(f"rear_{sfx}","rear_button"); fx(f"rear_{sfx}")
     # Icons must not read backwards, so each side places its own unmirrored caps.
     if mir: use("view","small_view"); fx("view",27,-33); use("share","small_share"); fx("share",15,-33)
-    else: use("menu","small_menu"); fx("menu",27,-33); use("home","button_home"); fx("home",15,-33); use("ports","port_board"); fx("ports"); use("usb_port","usb_port"); fx("usb_port"); use("jack","jack"); fx("jack")
+    else: use("menu","small_menu"); fx("menu",27,-33); use("home","button_home"); fx("home",15,-33); use("ports","port_board"); fx("ports"); use("usb_port","usb_port"); fx("usb_port"); use("jack","jack"); fx("jack"); use("port_cover","port_cover"); fx("port_cover")
     sx,sy=(25,24) if mir else (18.5,-11)
     use(f"module_{sfx}","stick_module"); fx(f"module_{sfx}",sx,sy,fr="foot")
     use(f"stick_{sfx}","stick"); joints.append(f'  joint tilt_{sfx} = ball(front_{sfx}.stick_pivot, stick_{sfx}.pivot, same_way: true, limit: 18 deg, twist: false)')
@@ -404,7 +456,7 @@ def side(sfx,mir,root,layout):
 side("l",True,'  joint root = fixed(left_end, front_l.base, same_way: true)',0)
 side("r",False,'  joint stretch = prismatic(left_end_rail, front_r.rail, same_way: true, limit: 113..188, at: phone_length + 3)',1)
 fits="\n".join(f"  fit hold_{s}{i} = threaded(screw_{s}{i}, front_{s}, pitch: 1)" for s in "lr" for i in range(3))
-w("main.asm",'assembly "Mobile gaming controller" {\n  param phone_length: length = 160 in 110..185 "Phone length"\n  // Change the phone length to fit phones from 110 to 185 mm.\n  frame left_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [-1, 0, 0])\n  frame sleeve_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [1, 0, 0])\n  frame left_end_rail = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [1, 0, 0], x: [0, 1, 0])\n'+"\n".join(p for p in parts if p)+'\n  use sleeve = part("bridge_base.part")\n  use slide = part("bridge_slide.part")\n  use phone = part("phone.part", length: phone_length)\n'+"\n".join(joints)+'\n  joint sleeve_j = fixed(sleeve_end, sleeve.foot, same_way: true)\n  joint slide_j = fixed(front_r.base, slide.foot, same_way: true)\n  joint phone_j = fixed(world, phone.middle, same_way: true)\n'+fits+'\n}')
+w("main.asm",'assembly "Mobile gaming controller" {\n  param phone_length: length = 160 in 110..185 "Phone length"\n  // Change the phone length to fit phones from 110 to 185 mm.\n  frame left_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [-1, 0, 0])\n  frame sleeve_end = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [0, 0, 1], x: [1, 0, 0])\n  frame left_end_rail = place(origin: [-(phone_length + 3) / 2, 0, 0], z: [1, 0, 0], x: [0, 1, 0])\n'+"\n".join(p for p in parts if p)+'\n  use sleeve = part("bridge_base.part")\n  use slide = part("bridge_slide.part")\n  use phone = part("phone.part", length: phone_length)\n'+"\n".join(joints)+'\n  joint sleeve_j = fixed(front_r.base, sleeve.foot, same_way: true)\n  joint slide_j = fixed(sleeve_end, slide.foot, same_way: true)\n  joint phone_j = fixed(world, phone.middle, same_way: true)\n'+fits+'\n}')
 import json,datetime
 json.dump({"v":1,"createdOnFiles":{"v":1,"at":"2026-12-24T17:35:00Z"},"title":"Mobile gaming controller","units":"engineering","couldInjure":False,"hideNote":True,"risks":[],"suggest":[{"title":"Try it","about":"Stretch it over a phone and press keys"},{"title":"Build it","about":"Print a fit sample and assemble it"},{"title":"Simulate drop","about":"Estimate: a 1 m fall onto a grip corner"}]},open(P+"design.json","w"))
 
@@ -415,7 +467,7 @@ J={k:{"spring":"1.2 N/mm","damping":"0.004 N·s/mm","rest":0} for k in keys+["bu
 J.update({k:{"spring":"6 N·mm/deg","damping":"0.15 N·mm·s/deg","rest":0} for k in ("pull_l","pull_r")})
 J["stretch"]={"friction":"6 N"}
 T={"title":"Try it","about":"Load a phone and work the controls","show":"world","format":"3.156","physics":8,"result":"simulated","place":"desk",
-"design":{"fixed":True,"loose":["phone"],"hollow":["front_l","front_r","back_l","back_r"],"standIns":{"plug":[],"front_l":[{**g,"at":[-g["at"][0],0,g["at"][2]]} for g in G],"front_r":G,"bumper_l":[{"box":[46,6,12],"at":[-19,48.4,11]}],"bumper_r":[{"box":[46,6,12],"at":[19,48.4,11]}],"trigger_l":[{"box":[24,6,4],"at":[-25,54,-4]}],"trigger_r":[{"box":[24,6,4],"at":[25,54,-4]}]}},"joints":J,
+"design":{"fixed":True,"loose":["phone"],"hollow":["front_l","front_r","back_l","back_r"],"standIns":{"plug":[],"pad_l":[],"pad_r":[],"front_l":[{**g,"at":[-g["at"][0],0,g["at"][2]]} for g in G],"front_r":G,"bumper_l":[{"box":[46,6,12],"at":[-19,48.4,11]}],"bumper_r":[{"box":[46,6,12],"at":[19,48.4,11]}],"trigger_l":[{"box":[24,6,4],"at":[-25,54,-4]}],"trigger_r":[{"box":[24,6,4],"at":[25,54,-4]}]}},"joints":J,
 "camera":{"from":[12,42],"at":[0,0,20],"span":340},
 "scenes":[
  {"title":"Work the controls","seconds":5,"expect":["design stays upright"],"inputs":["110 mm <= main.phone_length <= 185 mm"],"steps":[

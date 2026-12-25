@@ -26,9 +26,9 @@ def pick(n):
     if n.startswith(("front","back","cap_")): return "shell"
     if n.startswith(("bumper","trigger","menu","home","view","share","dpad","key")): return "key"
     if n=="phone": return "phone"
-    if n=="usb_port": return "steel"
+    if n in ("usb_port","plug"): return "steel"
     if n.startswith("slide"): return "steel"
-    if n.startswith(("board","module","screw","plug","ports","jack")): return "pcb"
+    if n.startswith(("board","module","screw","ports","jack")): return "pcb"
     return "graph"
 for b in d["bodies"]:
     s=d["shapes"][b["shape"]]; P=arr(s["positions"],np.float32).reshape(-1,3); I=arr(s.get("indices",s.get("triangles")),np.uint32).reshape(-1,3)
@@ -55,15 +55,16 @@ sc.view_settings.view_transform="AgX"; sc.view_settings.look="AgX - Medium High 
 w=bpy.data.worlds.new("w"); sc.world=w; w.use_nodes=True; w.node_tree.nodes["Background"].inputs[0].default_value=(.93,.94,.96,1); w.node_tree.nodes["Background"].inputs[1].default_value=.4
 def area(loc,size,power,at=(0,0,0)):
     l=bpy.data.lights.new("a","AREA"); l.shape="RECTANGLE"; l.size,l.size_y=size; l.energy=power; o=bpy.data.objects.new("a",l); sc.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(at)-Vector(loc)).to_track_quat("-Z","Y").to_euler()
-V={"hero":((-150,-330,300),(4,-10,0),46),"front":((0,0,900),(0,-6,0),82),"back":((130,330,-230),(0,-2,-2),42),"shoulder":((235,190,95),(103,34,2),50),"grip":((250,-215,-160),(104,-10,-4),50),"ports":((-20,-230,95),(100,-45,0),62),"side":((560,40,-10),(100,0,0),82),"top":((104,430,20),(104,0,0),82)}
+V={"hero":((-150,-330,300),(4,-10,0),46),"front":((0,0,900),(0,-6,0),82),"back":((130,330,-230),(0,-2,-2),42),"shoulder":((235,190,95),(103,34,2),50),"grip":((250,-215,-160),(104,-10,-4),50),"ports":((-70,-300,-95),(12,-22,-3),78),"open":((-150,-165,125),(88,-4,4),66),"side":((560,40,-10),(100,0,0),82),"top":((104,430,20),(104,0,0),82)}
 cam=bpy.data.cameras.new("c"); co=bpy.data.objects.new("c",cam); sc.collection.objects.link(co); sc.camera=co; cam.clip_end=5000
 sc.render.film_transparent=clear; sc.render.image_settings.file_format="PNG"; sc.render.image_settings.color_mode="RGBA" if clear else "RGB"
 for v in views:
     for o in [o for o in sc.collection.objects if o.type=="LIGHT"]: bpy.data.objects.remove(o)
+    if "phone" in bpy.data.objects: bpy.data.objects["phone"].hide_render=v=="open"      # shows the plug and the rubber
     loc,at,lens=V[v]; f=-1 if loc[2]<-50 or v=="back" else 1
     area((-260,220,420*f),(420,260),1.5e6,at); area((420,-40,180*f),(120,420),0.55e6,at); area((-60,-420,120*f),(500,120),0.3e6,at)
     co.location=loc; dr=Vector(at)-Vector(loc); up="Y"; co.rotation_euler=dr.to_track_quat("-Z",up).to_euler()
-    if v in("front","hero","back","shoulder","grip","side","top","ports"):
+    if v in("front","hero","back","shoulder","grip","side","top","ports","open"):
         # keep the phone's screen side up or towards the viewer
         z=-dr.normalized(); upv=Vector((0,0,1)) if v not in("back","front","hero") else Vector((0,1,0)); 
         if v=="grip": upv=Vector((0,1,0))
