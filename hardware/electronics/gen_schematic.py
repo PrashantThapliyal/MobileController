@@ -177,11 +177,15 @@ def footprint(name, descr, body):
 
 def footprints():
     pad = '(pad "{}" smd rect (at {:.2f} {:.2f}) (size {:.2f} {:.2f}) (layers "F.Cu" "F.Mask"))'
-    body = [pad.format(1, 0, -3.3, 6.9, 0.4), pad.format(2, 0, 3.3, 6.9, 0.4)]
-    for i in range(8):
-        body.append(pad.format(1 + i % 2, -3.15 + 0.9 * i, -0.3 if i % 2 == 0 else 0.3, 0.45, 6.2))
-    body.append('(fp_circle (center 0 0) (end 4.2 0) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))')
-    footprint("MembraneContact_7mm", "Interleaved contact for a silicone button membrane. Order with a carbon or gold finish.", body)
+    # Interleaved fingers between two bars. The small one is for the buttons with a 5.4 mm cap.
+    for size, fingers in ((7, 8), (5, 5)):
+        side, pitch = size - 0.1, 0.9 if size == 7 else 0.95
+        bar, long = side / 2 - 0.15, side - 0.7
+        body = [pad.format(1, 0, -bar, side, 0.4), pad.format(2, 0, bar, side, 0.4)]
+        for i in range(fingers):
+            body.append(pad.format(1 + i % 2, pitch * (i - (fingers - 1) / 2), -0.3 if i % 2 == 0 else 0.3, 0.45, long))
+        body.append(f'(fp_circle (center 0 0) (end {size * 0.6:g} 0) (stroke (width 0.05) (type solid)) (fill none) (layer "F.CrtYd"))')
+        footprint(f"MembraneContact_{size}mm", "Interleaved contact for a silicone button membrane. Order with a carbon or gold finish.", body)
     footprint("TestPads_1x06_P2.54mm", "Six round pads for a programming jig",
               [f'(pad "{i + 1}" smd circle (at {-6.35 + 2.54 * i:.2f} 0) (size 1.5 1.5) (layers "F.Cu" "F.Mask"))' for i in range(6)])
     hole = '(pad "{}" thru_hole circle (at {:.2f} {:.2f}) (size 1.6 1.6) (drill 1) (layers "*.Cu" "*.Mask"))'

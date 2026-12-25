@@ -1264,7 +1264,7 @@
 (uuid 9dfc13a0-c76c-5a7b-93b7-95691d0178a5)
 (property "Reference" "SW6" (at 353.06 103.35 0) (effects (font (size 1.27 1.27))))
 (property "Value" "Menu" (at 353.06 105.25 0) (effects (font (size 1.27 1.27))))
-(property "Footprint" "Controller:MembraneContact_7mm" (at 353.06 107.95 0) (effects (font (size 1.27 1.27)) hide))
+(property "Footprint" "Controller:MembraneContact_5mm" (at 353.06 107.95 0) (effects (font (size 1.27 1.27)) hide))
 (property "Datasheet" "" (at 353.06 107.95 0) (effects (font (size 1.27 1.27)) hide))
 (property "MPN" "PCB contact, no part" (at 353.06 107.95 0) (effects (font (size 1.27 1.27)) hide))
 (property "LCSC" "" (at 353.06 107.95 0) (effects (font (size 1.27 1.27)) hide))

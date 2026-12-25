@@ -64,6 +64,7 @@ R = ("Device:R", "Resistor_SMD:R_0402_1005Metric")
 C = ("Device:C", "Capacitor_SMD:C_0402_1005Metric")
 C8 = ("Device:C", "Capacitor_SMD:C_0805_2012Metric")
 PAD = ("Switch:SW_Push", "Controller:MembraneContact_7mm")
+SMALL_PAD = ("Switch:SW_Push", "Controller:MembraneContact_5mm")
 FFC16 = ("Controller:Conn_16", "Connector_FFC-FPC:Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal")
 JST = "Connector_JST:JST_SH_SM%02dB-SRSS-TB_1x%02d-1MP_P1.00mm_Horizontal"
 TACT = ("Switch:SW_Push", "Button_Switch_SMD:SW_SPST_TL3342")
@@ -74,8 +75,8 @@ def two(ref, value, kind, a, b, at, block, **k):
     return Part(ref, value, kind[0], kind[1], {1: a, 2: b}, at, block, **k)
 
 
-def contact(ref, name, net, x, y):
-    return two(ref, name, PAD, net, GND, (x, y, 0, "F"), "Buttons",
+def contact(ref, name, net, x, y, kind=PAD):
+    return two(ref, name, kind, net, GND, (x, y, 0, "F"), "Buttons",
                mpn="PCB contact, no part")
 
 
@@ -93,12 +94,12 @@ def hall(ref, net, x, y):
 
 def bumper(ref, net, x):
     """Side-push switch behind the bumper, centred at x = 14.5. The footprint's origin is its first pin."""
-    return two(ref, "Bumper switch", TACT_SIDE, net, GND, (x, 33.2, 0, "F"), "Buttons",
+    return two(ref, "Bumper switch", TACT_SIDE, net, GND, (x, 30.2, 0, "F"), "Buttons",
                mpn="6x6 mm side-push tact switch")
 
 
 def rear(ref, net, turn=0):
-    return two(ref, "Rear paddle switch", TACT, net, GND, (32, -6, turn, "B"), "Buttons", mpn="5.1x5.1x1.5 mm tact switch")
+    return two(ref, "Rear paddle switch", TACT, net, GND, (*REAR_AT, turn, "B"), "Buttons", mpn="5.1x5.1x1.5 mm tact switch")
 
 
 def mux(ref, common, low, high, x, y):
@@ -107,35 +108,39 @@ def mux(ref, common, low, high, x, y):
                 mpn="SGM3157", lcsc="C394901")
 
 
-MCU_AT = (33, 9.6)
+# Where the enclosure puts the controls, copied from form.py.
+MAIN, SECOND, RING = (27.4, 11.8), (18, -19), 9.5
+HOME_AT, MENU_AT, REAR_AT = (29, -38), (7.6, -1), (30.5, 15)
+TRIGGER_AT = (21.2, 33)          # the sensor, behind the trigger's hinge
+MCU_AT = (39, -10.4)
 right = [
     Part("U1", "RP2040", "Controller:RP2040", "Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm",
          {n: MCU_NETS.get(p) for n, p in MCU_PINS.items()}, (*MCU_AT, 180, "B"), "Microcontroller",
          mpn="RP2040", lcsc="C2040"),
     Part("U5", "BY25Q80", "Controller:Flash", "Package_SO:SOP-8_3.9x4.9mm_P1.27mm",
          {1: "FLASH_CS", 2: "FLASH_D1", 3: "FLASH_D2", 4: GND, 5: "FLASH_D0", 6: "FLASH_CK", 7: "FLASH_D3", 8: V33},
-         (34.4, 19.2, 180, "B"), "Microcontroller", mpn="BY25Q80BSTIG", lcsc="C918200"),
+         (40.4, -0.8, 180, "B"), "Microcontroller", mpn="BY25Q80BSTIG", lcsc="C918200"),
     Part("Y1", "12 MHz", "Controller:Crystal", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm",
-         {1: "XIN", 2: GND, 3: "XTAL", 4: GND}, (33.4, 1.2, 0, "B"), "Microcontroller", mpn="3225 12 MHz 10 pF"),
-    two("R9", "1k", R, "XOUT", "XTAL", (36.6, 3.2, 180, "B"), "Microcontroller"),
-    two("C7", "15p", C, "XIN", GND, (30, 0.6, 180, "B"), "Microcontroller"),
-    two("C8", "15p", C, "XTAL", GND, (37, 0.4, 0, "B"), "Microcontroller"),
-    two("R10", "27", R, "MCU_DM", "USB_DM", (28, 16.1, 180, "B"), "USB and power"),
-    two("R11", "27", R, "MCU_DP", "USB_DP", (28, 17.2, 180, "B"), "USB and power"),
-    two("C1", "1u", C, V33, GND, (28.2, 15, 180, "B"), "Microcontroller"),
-    two("C2", "1u", C, V11, GND, (28.2, 13.95, 180, "B"), "Microcontroller"),
-    two("C3", "100n", C, V11, GND, (30.6, 4.4, 180, "B"), "Microcontroller"),
-    two("C9", "100n", C, V33, GND, (38.8, 11, 90, "B"), "Microcontroller"),
-    two("C10", "100n", C, V33, GND, (38.8, 6.6, 90, "B"), "Microcontroller"),
-    two("C17", "100n", C, V33, GND, (27.4, 6.6, 90, "B"), "Microcontroller"),
-    two("C18", "100n", C, V33, GND, (29.6, 21.6, 180, "B"), "Microcontroller"),
+         {1: "XIN", 2: GND, 3: "XTAL", 4: GND}, (39.4, -18.8, 0, "B"), "Microcontroller", mpn="3225 12 MHz 10 pF"),
+    two("R9", "1k", R, "XOUT", "XTAL", (42.6, -16.8, 180, "B"), "Microcontroller"),
+    two("C7", "15p", C, "XIN", GND, (36, -19.4, 180, "B"), "Microcontroller"),
+    two("C8", "15p", C, "XTAL", GND, (43, -19.6, 0, "B"), "Microcontroller"),
+    two("R10", "27", R, "MCU_DM", "USB_DM", (34, -3.9, 180, "B"), "USB and power"),
+    two("R11", "27", R, "MCU_DP", "USB_DP", (34, -2.8, 180, "B"), "USB and power"),
+    two("C1", "1u", C, V33, GND, (34.2, -5, 180, "B"), "Microcontroller"),
+    two("C2", "1u", C, V11, GND, (34.2, -6.05, 180, "B"), "Microcontroller"),
+    two("C3", "100n", C, V11, GND, (36.6, -15.6, 180, "B"), "Microcontroller"),
+    two("C9", "100n", C, V33, GND, (44.8, -9, 90, "B"), "Microcontroller"),
+    two("C10", "100n", C, V33, GND, (44.8, -13.4, 90, "B"), "Microcontroller"),
+    two("C17", "100n", C, V33, GND, (33.4, -13.4, 90, "B"), "Microcontroller"),
+    two("C18", "100n", C, V33, GND, (35.6, 1.6, 180, "B"), "Microcontroller"),
     Part("J5", "Test pads", "Controller:Conn_6P", "Controller:TestPads_1x06_P2.54mm",
          {1: V33, 2: "SWDIO", 3: "SWCLK", 4: "RUN", 5: GND, 6: "BOOT"}, (22, -31, 0, "B"), "Microcontroller",
          mpn="PCB pads, no part"),
-    two("R12", "1k", R, "FLASH_CS", "BOOT", (36.6, 23.6, 0, "B"), "Microcontroller"),
-    two("R7", "1k", R, "LED_DRV", "LED_A", (22, -27, 0, "B"), "Microcontroller"),
+    two("R12", "1k", R, "FLASH_CS", "BOOT", (36, -22, 0, "B"), "Microcontroller"),
+    two("R7", "1k", R, "LED_DRV", "LED_A", (33, -34, 0, "B"), "Microcontroller"),
     Part("D2", "white LED", "Device:LED", "LED_SMD:LED_0603_1608Metric", {2: "LED_A", 1: GND},
-         (21.8, -33, 90, "F"), "Microcontroller"),
+         (37, -38, 90, "F"), "Microcontroller"),
     Part("J1", "To port board", "Controller:Conn_5", JST % (5, 5), {**CABLE, "MP": GND},
          (8.2, 4.6, 270, "B"), "USB and power", mpn="SM05B-SRSS-TB"),
     Part("U2", "USBLC6-2SC6", "Controller:USBLC6", "Package_TO_SOT_SMD:SOT-23-6",
@@ -147,33 +152,33 @@ right = [
     two("C5", "10u 10V", C8, V33, GND, (22.6, 1.6, 180, "B"), "USB and power"),
     Part("J2", "Flex to left board", *FFC16, {**FLEX, "MP": GND}, (9.5, 19, 270, "B"), "Connectors",
          mpn="16-way 0.5 mm FFC socket"),
-    stick("ST1", "RX", "RY", "BTN_R3", 18.5, -11),
-    hall("U4", "RT", 25, 36),
-    two("C6", "100n", C, V33, GND, (28.6, 36, 90, "B"), "Stick and trigger"),
+    stick("ST1", "RX", "RY", "BTN_R3", *SECOND),
+    hall("U4", "RT", *TRIGGER_AT),
+    two("C6", "100n", C, V33, GND, (24.6, 33, 90, "B"), "Stick and trigger"),
     mux("U6", "ADC_C", *MUX["ADC_C"], 26.4, 21), mux("U7", "ADC_D", *MUX["ADC_D"], 26.4, 24.6),
-    contact("SW1", "A", "BTN_A", 25, 14.5), contact("SW2", "B", "BTN_B", 34.5, 24),
-    contact("SW3", "X", "BTN_X", 15.5, 24), contact("SW4", "Y", "BTN_Y", 25, 33.5),
-    contact("SW5", "Home", "BTN_HOME", 15, -33), contact("SW6", "Menu", "BTN_MENU", 27, -33),
+    contact("SW1", "A", "BTN_A", MAIN[0], MAIN[1] - RING), contact("SW2", "B", "BTN_B", MAIN[0] + RING, MAIN[1]),
+    contact("SW3", "X", "BTN_X", MAIN[0] - RING, MAIN[1]), contact("SW4", "Y", "BTN_Y", MAIN[0], MAIN[1] + RING),
+    contact("SW5", "Home", "BTN_HOME", *HOME_AT), contact("SW6", "Menu", "BTN_MENU", *MENU_AT, SMALL_PAD),
     bumper("SW7", "BTN_R1", 12.25), rear("SW8", "BTN_R4", 90),
 ]
 # One resistor and capacitor per analog line, before the switches.
 for i, (src, dst) in enumerate([("LX", "ADC_A"), ("LY", "ADC_B"), ("LT", "LT_F"),
                                 ("RX", "RX_F"), ("RY", "RY_F"), ("RT", "RT_F")]):
-    y = 18.4 + 1.7 * i
+    y = 17.2 + 1.7 * i
     right += [two(f"R{i+1}", "1k", R, src, dst, (18.4, y, 0, "B"), "Analog filters"),
               two(f"C{i+11}", "10n", C, dst, GND, (22, y, 180, "B"), "Analog filters")]
 
 left = [
     Part("J1", "Flex to right board", *FFC16, {**FLEX, "MP": GND}, (9.5, 19, 270, "B"), "Connectors",
          mpn="16-way 0.5 mm FFC socket"),
-    stick("ST1", "LX", "LY", "BTN_L3", 25, 24),
-    hall("U1", "LT", 25, 36),
-    two("C1", "100n", C, V33, GND, (28.6, 36, 90, "B"), "Stick and trigger"),
-    two("C2", "4u7 10V", C8, V33, GND, (18, 9, 0, "B"), "Connectors"),
-    contact("SW1", "Up", "BTN_UP", 18.5, -3.2), contact("SW2", "Down", "BTN_DOWN", 18.5, -18.8),
+    stick("ST1", "LX", "LY", "BTN_L3", *MAIN),
+    hall("U1", "LT", *TRIGGER_AT),
+    two("C1", "100n", C, V33, GND, (24.6, 33, 90, "B"), "Stick and trigger"),
+    two("C2", "4u7 10V", C8, V33, GND, (12, 6, 0, "B"), "Connectors"),
     # On the left grip x runs towards the outside, so the player's right is the smaller x.
-    contact("SW3", "Left", "BTN_LEFT", 26.3, -11), contact("SW4", "Right", "BTN_RIGHT", 10.7, -11),
-    contact("SW5", "Share", "BTN_SHARE", 15, -33), contact("SW6", "View", "BTN_VIEW", 27, -33),
+    contact("SW1", "Up", "BTN_UP", SECOND[0], SECOND[1] + 7.8), contact("SW2", "Down", "BTN_DOWN", SECOND[0], SECOND[1] - 7.8),
+    contact("SW3", "Left", "BTN_LEFT", SECOND[0] + 7.8, SECOND[1]), contact("SW4", "Right", "BTN_RIGHT", SECOND[0] - 7.8, SECOND[1]),
+    contact("SW5", "Share", "BTN_SHARE", *HOME_AT), contact("SW6", "View", "BTN_VIEW", *MENU_AT, SMALL_PAD),
     bumper("SW7", "BTN_L1", 16.75), rear("SW8", "BTN_L4"),
 ]
 
@@ -261,8 +266,8 @@ PLACE = {
 for part in port:
     part.at = PLACE[part.ref]
 BOARDS = {"right": right, "left": left, "port": port}
-GRIP = [(8.8, 38), (33, 38), (42, 26), (44, 0), (45, -20), (42, -30), (34, -37), (8.8, -37), (8.8, -28.6), (4, -28.6),
-        (4, 31), (8.8, 31)]
+GRIP = [(8.8, 35), (31, 35), (40, 27), (45.5, 12), (48, -4), (49.5, -20), (49, -33), (44, -40), (37.5, -42.6), (24, -42.6),
+        (19, -37.8), (8.8, -37.5), (8.8, -28.6), (4, -28.6), (4, 31), (8.8, 31)]
 OUTLINE = {"right": GRIP, "left": GRIP, "port": [(-17.4, 3), (8.6, 3), (8.6, 22), (-17.4, 22)]}
 # Copper areas on the front of the port board for the charging current (net, corners).
 POURS = {"port": [

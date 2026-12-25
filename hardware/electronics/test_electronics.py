@@ -70,10 +70,7 @@ def test_pin_table_matches_the_firmware():
     assert len(firmware) == 24
 
 
-OLD_RIGHT = pytest.mark.xfail(strict=True, reason="right-board.kicad_pcb is out of date, see README.md")
-
-
-@pytest.mark.parametrize("side", [pytest.param("right", marks=OLD_RIGHT), "left", "port"])
+@pytest.mark.parametrize("side", design.BOARDS)
 def test_boards_match_the_design_data(side):
     """Every pad on a routed board has the net that the design gives it. Run with KiCad's python."""
     pcbnew = pytest.importorskip("pcbnew")

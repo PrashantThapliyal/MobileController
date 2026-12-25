@@ -338,7 +338,7 @@
 (uuid da9b70e7-b482-569d-8b30-8675e3a669fa)
 (property "Reference" "SW6" (at 256.54 103.35 0) (effects (font (size 1.27 1.27))))
 (property "Value" "View" (at 256.54 105.25 0) (effects (font (size 1.27 1.27))))
-(property "Footprint" "Controller:MembraneContact_7mm" (at 256.54 107.95 0) (effects (font (size 1.27 1.27)) hide))
+(property "Footprint" "Controller:MembraneContact_5mm" (at 256.54 107.95 0) (effects (font (size 1.27 1.27)) hide))
 (property "Datasheet" "" (at 256.54 107.95 0) (effects (font (size 1.27 1.27)) hide))
 (property "MPN" "PCB contact, no part" (at 256.54 107.95 0) (effects (font (size 1.27 1.27)) hide))
 (property "LCSC" "" (at 256.54 107.95 0) (effects (font (size 1.27 1.27)) hide))
