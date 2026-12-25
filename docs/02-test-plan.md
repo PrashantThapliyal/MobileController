@@ -13,7 +13,7 @@ Limits marked * are our own targets, chosen without test data. Revisit them afte
 | Stick life | 2 million circles, then centre within 4%* | 6 | DVT |
 | Trigger life | 1 million pulls* | 6 | DVT |
 | Face buttons and D-pad life | 2 million presses* | 6 | DVT |
-| Bridge slide life | 10,000 full strokes, still grips a phone* | 6 | DVT |
+| Bridge slide life | 10,000 full strokes, still grips a phone, and every line of the bridge cable still conducts, checked while it moves* | 6 | DVT |
 | Plug life | 5,000 insertions* | 6 | DVT |
 | Drop, without phone | 1.0 m onto wood over concrete, 10 faces and corners, still works* | 10 | DVT |
 | Grip on phone | A 240 g dummy stays in place when shaken and turned upside down* | 5 | EVT |
