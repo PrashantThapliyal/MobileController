@@ -174,6 +174,7 @@ mod tests {
     fn raw_readings_are_passed_on() {
         let mut e = Engine::new(Settings::DEFAULT);
         e.tick(RawInputs {
+            left_missing: false,
             buttons: Button::R4.mask(),
             analog: [1, 2, 3, 4, 5, 4095],
         });
@@ -193,15 +194,18 @@ mod tests {
         );
         for _ in 0..64 {
             e.tick(RawInputs {
+                left_missing: false,
                 buttons: 0,
                 analog: [2000; 6],
             });
         }
         e.tick(RawInputs {
+            left_missing: false,
             buttons: 0,
             analog: [500; 6],
         });
         e.tick(RawInputs {
+            left_missing: false,
             buttons: 0,
             analog: [3600; 6],
         });

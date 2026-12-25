@@ -142,6 +142,7 @@ dependencies = [
  "embassy-rp",
  "embassy-time",
  "embassy-usb",
+ "embedded-io-async 0.7.0",
  "gamepad-core",
  "panic-reset",
 ]

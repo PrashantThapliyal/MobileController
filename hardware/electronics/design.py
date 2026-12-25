@@ -39,23 +39,31 @@ MCU_PINS = {
 
 # MCU pin name -> net. pinout.csv is written from this table.
 MCU_NETS = {
-    "GPIO0": "BTN_B", "GPIO1": "BTN_A", "GPIO2": "BTN_Y", "GPIO3": "BTN_X", "GPIO4": "BTN_R1", "GPIO6": "BTN_RIGHT",
-    "GPIO7": "BTN_LEFT", "GPIO8": "BTN_DOWN", "GPIO9": "BTN_UP",
+    "GPIO0": "BTN_B", "GPIO1": "BTN_A", "GPIO2": "BTN_Y", "GPIO3": "BTN_X", "GPIO4": "BTN_R1",
     "GPIO11": "BTN_R4", "GPIO12": "BTN_R3", "GPIO13": "LED_DRV", "GPIO14": "BTN_MENU", "GPIO15": "BTN_HOME",
-    "GPIO16": "BTN_VIEW", "GPIO17": "BTN_SHARE", "GPIO22": "BTN_L4", "GPIO23": "BTN_L3", "GPIO24": "BTN_L1", "GPIO25": "MUX",
-    "GPIO26": "ADC_A", "GPIO27": "ADC_B", "GPIO28": "ADC_C", "GPIO29": "ADC_D",
+    "GPIO24": "TO_LEFT_R", "GPIO25": "FROM_LEFT",
+    "GPIO26": "ADC_RX", "GPIO27": "ADC_RY", "GPIO28": "ADC_RT",
     "USB_DM": "MCU_DM", "USB_DP": "MCU_DP", "XIN": "XIN", "XOUT": "XOUT", "SWD": "SWDIO", "SWCLK": "SWCLK", "RUN": "RUN",
     "QSPI_SS": "FLASH_CS", "QSPI_SD0": "FLASH_D0", "QSPI_SD1": "FLASH_D1", "QSPI_SD2": "FLASH_D2", "QSPI_SD3": "FLASH_D3",
     "QSPI_SCLK": "FLASH_CK", "IOVDD": V33, "ADC_AVDD": V33, "VREG_IN": V33, "USB_VDD": V33,
     "VREG_VOUT": V11, "DVDD": V11, "TESTEN": GND, "GND": GND,
 }
 
-# The chip has four analog inputs for six signals. Two of them are switched between two signals each.
-MUX = {"ADC_C": ("LT_F", "RX_F"), "ADC_D": ("RT_F", "RY_F")}   # input: (MUX low, MUX high)
+# PY32F003F16U6, QFN-20, on the left board. It reads that grip and sends the readings over one wire.
+LEFT_PINS = {
+    1: "PA5", 2: "PA6", 3: "PA7", 4: "VSS", 5: "PA12", 6: "VCC", 7: "PA13", 8: "PA14", 9: "PB5", 10: "PB6",
+    11: "PB7", 12: "PF4", 13: "PF0", 14: "PF1", 15: "PF2", 16: "PA0", 17: "PA1", 18: "PA2", 19: "PA3", 20: "PA4", 21: "EP",
+}
+# Pin name -> net. PF4 is BOOT0 and stays low. left-pinout.csv is written from this table.
+LEFT_NETS = {
+    "PA0": "ADC_LX", "PA1": "ADC_LY", "PA4": "ADC_LT", "PA2": "FROM_LEFT_R", "PA3": "TO_LEFT",
+    "PF1": "BTN_L1", "PA5": "BTN_L3", "PF0": "BTN_L4", "PA7": "BTN_UP", "PB6": "BTN_DOWN", "PB5": "BTN_LEFT",
+    "PA12": "BTN_RIGHT", "PA6": "BTN_VIEW", "PB7": "BTN_SHARE",
+    "PA13": "SWDIO", "PA14": "SWCLK", "PF2": "NRST", "PF4": GND, "VCC": V33, "VSS": GND, "EP": GND,
+}
 
-# The 16-way flex cable through the bridge. Grounds separate the analog lines from the switches.
-FLEX = {1: GND, 2: "LX", 3: "LY", 4: "LT", 5: GND, 6: V33, 7: "BTN_L1", 8: "BTN_L3", 9: "BTN_VIEW",
-        10: "BTN_L4", 11: "BTN_UP", 12: "BTN_DOWN", 13: "BTN_LEFT", 14: "BTN_RIGHT", 15: "BTN_SHARE", 16: GND}
+# The four wires through the bridge, pin 1 to pin 1.
+WIRES = {1: V33, 2: "FROM_LEFT", 3: "TO_LEFT", 4: GND}
 
 # The 5-way cable between the right board and the port board, pin 1 to pin 1.
 CABLE = {1: "+5V", 2: GND, 3: "USB_DM", 4: "USB_DP", 5: GND}
@@ -65,7 +73,6 @@ C = ("Device:C", "Capacitor_SMD:C_0402_1005Metric")
 C8 = ("Device:C", "Capacitor_SMD:C_0805_2012Metric")
 PAD = ("Switch:SW_Push", "Controller:MembraneContact_7mm")
 SMALL_PAD = ("Switch:SW_Push", "Controller:MembraneContact_5mm")
-FFC16 = ("Controller:Conn_16", "Connector_FFC-FPC:Hirose_FH12-16S-0.5SH_1x16-1MP_P0.50mm_Horizontal")
 JST = "Connector_JST:JST_SH_SM%02dB-SRSS-TB_1x%02d-1MP_P1.00mm_Horizontal"
 TACT = ("Switch:SW_Push", "Button_Switch_SMD:SW_SPST_TL3342")
 TACT_SIDE = ("Switch:SW_Push", "Button_Switch_THT:SW_Tactile_SPST_Angled_PTS645Vx39-2LFS")
@@ -102,10 +109,19 @@ def rear(ref, net, turn=0):
     return two(ref, "Rear paddle switch", TACT, net, GND, (*REAR_AT, turn, "B"), "Buttons", mpn="5.1x5.1x1.5 mm tact switch")
 
 
-def mux(ref, common, low, high, x, y):
-    return Part(ref, "SGM3157", "Controller:SPDT", "Package_TO_SOT_SMD:SOT-363_SC-70-6",
-                {1: high, 2: GND, 3: low, 4: common, 5: V33, 6: "MUX"}, (x, y, 0, "B"), "Analog filters",
-                mpn="SGM3157", lcsc="C394901")
+def bridge(ref, to):
+    return Part(ref, f"Wires to {to} board", "Controller:Conn_4", JST % (4, 4), {**WIRES, "MP": GND},
+                (9.5, 19, 270, "B"), "Connectors", mpn="SM04B-SRSS-TB")
+
+
+def filters(first_r, first_c, names, top=17.2):
+    """One resistor and capacitor per analog line."""
+    out = []
+    for i, name in enumerate(names):
+        y = top + 1.7 * i
+        out += [two(f"R{first_r + i}", "1k", R, name, f"ADC_{name}", (18.4, y, 0, "B"), "Analog filters"),
+                two(f"C{first_c + i}", "10n", C, f"ADC_{name}", GND, (22, y, 180, "B"), "Analog filters")]
+    return out
 
 
 # Where the enclosure puts the controls, copied from form.py.
@@ -150,27 +166,32 @@ right = [
          {1: GND, 2: "+5V", 3: V33}, (22.6, 7.2, 0, "B"), "USB and power", mpn="HT7533-1"),
     two("C4", "1u 50V", C8, "+5V", GND, (22, 11.6, 180, "B"), "USB and power"),
     two("C5", "10u 10V", C8, V33, GND, (22.6, 1.6, 180, "B"), "USB and power"),
-    Part("J2", "Flex to left board", *FFC16, {**FLEX, "MP": GND}, (9.5, 19, 270, "B"), "Connectors",
-         mpn="16-way 0.5 mm FFC socket"),
+    bridge("J2", "left"),
+    two("R4", "100", R, "TO_LEFT_R", "TO_LEFT", (18.4, 22.3, 0, "B"), "Connectors"),
+    two("R5", "10k", R, "FROM_LEFT", V33, (18.4, 24, 0, "B"), "Connectors"),
     stick("ST1", "RX", "RY", "BTN_R3", *SECOND),
     hall("U4", "RT", *TRIGGER_AT),
     two("C6", "100n", C, V33, GND, (24.6, 33, 90, "B"), "Stick and trigger"),
-    mux("U6", "ADC_C", *MUX["ADC_C"], 26.4, 21), mux("U7", "ADC_D", *MUX["ADC_D"], 26.4, 24.6),
+    *filters(1, 11, ("RX", "RY", "RT")),
     contact("SW1", "A", "BTN_A", MAIN[0], MAIN[1] - RING), contact("SW2", "B", "BTN_B", MAIN[0] + RING, MAIN[1]),
     contact("SW3", "X", "BTN_X", MAIN[0] - RING, MAIN[1]), contact("SW4", "Y", "BTN_Y", MAIN[0], MAIN[1] + RING),
     contact("SW5", "Home", "BTN_HOME", *HOME_AT), contact("SW6", "Menu", "BTN_MENU", *MENU_AT, SMALL_PAD),
     bumper("SW7", "BTN_R1", 12.25), rear("SW8", "BTN_R4", 90),
 ]
-# One resistor and capacitor per analog line, before the switches.
-for i, (src, dst) in enumerate([("LX", "ADC_A"), ("LY", "ADC_B"), ("LT", "LT_F"),
-                                ("RX", "RX_F"), ("RY", "RY_F"), ("RT", "RT_F")]):
-    y = 17.2 + 1.7 * i
-    right += [two(f"R{i+1}", "1k", R, src, dst, (18.4, y, 0, "B"), "Analog filters"),
-              two(f"C{i+11}", "10n", C, dst, GND, (22, y, 180, "B"), "Analog filters")]
-
 left = [
-    Part("J1", "Flex to right board", *FFC16, {**FLEX, "MP": GND}, (9.5, 19, 270, "B"), "Connectors",
-         mpn="16-way 0.5 mm FFC socket"),
+    bridge("J1", "right"),
+    Part("U2", "PY32F003", "Controller:PY32F003", "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm",
+         {n: LEFT_NETS[p] for n, p in LEFT_PINS.items()}, (37, -8, 180, "B"), "Microcontroller",
+         mpn="PY32F003F16U6TR", lcsc="C3018714"),
+    two("C3", "100n", C, V33, GND, (37, -11.4, 0, "B"), "Microcontroller"),
+    two("C4", "1u", C, V33, GND, (37, -12.6, 0, "B"), "Microcontroller"),
+    two("C5", "100n", C, "NRST", GND, (41, -6.8, 90, "B"), "Microcontroller"),
+    Part("J2", "Test pads", "Controller:Conn_6P", "Controller:TestPads_1x06_P2.54mm",
+         {1: V33, 2: "SWDIO", 3: "SWCLK", 4: "NRST", 5: GND, 6: None}, (22, -31, 0, "B"), "Microcontroller",
+         mpn="PCB pads, no part"),
+    two("R4", "100", R, "FROM_LEFT_R", "FROM_LEFT", (18.4, 22.3, 0, "B"), "Connectors"),
+    two("R5", "10k", R, "TO_LEFT", V33, (18.4, 24, 0, "B"), "Connectors"),
+    *filters(1, 11, ("LX", "LY", "LT")),
     stick("ST1", "LX", "LY", "BTN_L3", *MAIN),
     hall("U1", "LT", *TRIGGER_AT),
     two("C1", "100n", C, V33, GND, (24.6, 33, 90, "B"), "Stick and trigger"),

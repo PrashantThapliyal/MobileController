@@ -1,5 +1,5 @@
 [workspace]
 members = ["core"]
-# `app` is built for the microcontroller, so it has its own target and lock file.
-exclude = ["app"]
+# `app` and `left` are built for microcontrollers, so each has its own target and lock file.
+exclude = ["app", "left"]
 resolver = "2"

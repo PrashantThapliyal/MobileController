@@ -25,16 +25,17 @@ mcu = [(str(n), p) for n, p in design.MCU_PINS.items()]
 used = [(n, p) for n, p in mcu if p in design.MCU_NETS]
 free = [(n, p) for n, p in mcu if p not in design.MCU_NETS]
 half = len(used) // 2 + 1
+left_mcu = [(str(n), p) for n, p in design.LEFT_PINS.items()]
 SYMBOLS = {
+    "PY32F003": (left_mcu[:11], left_mcu[11:]),
     "RP2040": (used[:half], used[half:] + free),
-    "Conn_6P": conn(6, False), "Conn_8P": conn(8, False), "Conn_5": conn(5), "Conn_16": conn(16),
+    "Conn_6P": conn(6, False), "Conn_8P": conn(8, False), "Conn_5": conn(5), "Conn_4": conn(4),
     "Stick": ([("1", "VX"), ("2", "X"), ("3", "GX"), ("4", "VY"), ("5", "Y"), ("6", "GY")], [("7", "SW"), ("8", "SWG")]),
     "Hall": ([("1", "VCC"), ("3", "GND")], [("2", "OUT")]),
     "USBLC6": ([("1", "IO1"), ("2", "GND"), ("3", "IO2")], [("6", "IO1"), ("5", "VBUS"), ("4", "IO2")]),
     "HT7533": ([("2", "VIN"), ("1", "GND")], [("3", "VOUT")]),
     "Flash": ([("1", "CS"), ("6", "CLK"), ("5", "D0"), ("2", "D1")], [("3", "D2"), ("7", "D3"), ("8", "VCC"), ("4", "GND")]),
     "Crystal": ([("1", "X1"), ("2", "GND")], [("3", "X2"), ("4", "GND")]),
-    "SPDT": ([("3", "B1"), ("1", "B2"), ("6", "S")], [("4", "A"), ("5", "VCC"), ("2", "GND")]),
     "TVS": ([("1", "K")], [("2", "A")]),
     "Schottky": ([("2", "A")], [("1", "K")]),
     "NFET": ([("1", "G")], [("3", "D"), ("2", "S")]),
@@ -62,7 +63,7 @@ def geometry(name):
 def symbol_text(name, prefix=""):
     w, top, rows, pins = geometry(name)
     names = {n: t for side in SYMBOLS[name] for n, t in side}
-    ref = "U" if name in ("RP2040", "Hall", "Flash", "SPDT", "USBLC6", "HT7533", "LDR6023C") else {"Stick": "ST", "TVS": "D", "Schottky": "D", "NFET": "Q", "PFET_SO8": "Q", "Crystal": "Y"}.get(name, "J")
+    ref = "U" if name in ("RP2040", "PY32F003", "Hall", "Flash", "USBLC6", "HT7533", "LDR6023C") else {"Stick": "ST", "TVS": "D", "Schottky": "D", "NFET": "Q", "PFET_SO8": "Q", "Crystal": "Y"}.get(name, "J")
     out = [f'(symbol "{prefix}{name}" (in_bom yes) (on_board yes)',
            f'(property "Reference" "{ref}" (at 0 {top + 5.08:.2f} 0) (effects (font (size 1.27 1.27))))',
            f'(property "Value" "{name}" (at 0 {top + 3.2:.2f} 0) (effects (font (size 1.27 1.27))))',
@@ -102,7 +103,7 @@ def snap(v):
 COLUMNS = {
     "right": [["Microcontroller"], ["Analog filters", "USB and power"], ["Stick and trigger", "Connectors"],
               ["Buttons"]],
-    "left": [["Connectors"], ["Stick and trigger"], ["Buttons"]],
+    "left": [["Microcontroller"], ["Connectors", "Analog filters"], ["Stick and trigger"], ["Buttons"]],
     "port": [["Connectors"], ["Charging"], ["Charging, small parts"]],
 }
 
@@ -198,11 +199,12 @@ def footprints():
 
 
 def tables():
-    with open(f"{HERE}/pinout.csv", "w", newline="") as f:
-        out = csv.writer(f)
-        out.writerow(["package_pin", "port", "net"])
-        for n, port in design.MCU_PINS.items():
-            out.writerow([n, port, design.MCU_NETS.get(port, "")])
+    for name, pins, nets in (("pinout", design.MCU_PINS, design.MCU_NETS), ("left-pinout", design.LEFT_PINS, design.LEFT_NETS)):
+        with open(f"{HERE}/{name}.csv", "w", newline="") as f:
+            out = csv.writer(f)
+            out.writerow(["package_pin", "port", "net"])
+            for n, port in pins.items():
+                out.writerow([n, port, nets.get(port, "")])
     rows = OrderedDict()
     for side, parts in design.BOARDS.items():
         for p in parts:

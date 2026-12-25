@@ -8,6 +8,7 @@
 pub mod buttons;
 pub mod calibration;
 pub mod engine;
+pub mod link;
 pub mod protocol;
 pub mod report;
 pub mod settings;

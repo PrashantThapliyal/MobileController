@@ -2,6 +2,7 @@
 
 use crate::buttons::{apply_rear_map, Button, Chord, Debouncer};
 use crate::calibration::Calibrator;
+use crate::link::{LeftInputs, LEFT_MASK};
 use crate::report::GamepadState;
 use crate::settings::Settings;
 use crate::shaping::TriggerSwitch;
@@ -17,6 +18,18 @@ pub struct RawInputs {
     pub buttons: u32,
     /// Left x, left y, right x, right y, left trigger, right trigger.
     pub analog: [u16; 6],
+    /// The left grip has stopped sending, so its values above mean nothing.
+    pub left_missing: bool,
+}
+
+impl RawInputs {
+    /// Adds what the left grip sent, or marks it as missing.
+    pub fn set_left(&mut self, left: Option<LeftInputs>) {
+        self.left_missing = left.is_none();
+        let left = left.unwrap_or_default();
+        self.buttons = self.buttons & !LEFT_MASK | left.buttons;
+        [self.analog[0], self.analog[1], self.analog[4]] = left.analog;
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,14 +102,24 @@ impl Engine {
 
         if let Some(c) = &mut self.calibrator {
             // Games must not see the sticks being circled.
-            c.update(&raw.analog);
+            if !raw.left_missing {
+                c.update(&raw.analog);
+            }
             return (GamepadState::default(), event);
         }
 
         let s = &self.settings;
         let p = &s.profile;
-        let axis = |i: usize| s.axes[i].apply(raw.analog[i]);
-        let trigger = |i: usize| p.triggers[i].apply(s.trigger_cal[i].apply(raw.analog[4 + i]));
+        // A grip that has gone silent reads as released, so that nothing stays held down.
+        let missing = |i: usize| raw.left_missing && matches!(i, 0 | 1 | 4);
+        let axis = |i: usize| match missing(i) {
+            true => 0,
+            false => s.axes[i].apply(raw.analog[i]),
+        };
+        let trigger = |i: usize| match missing(4 + i) {
+            true => 0,
+            false => p.triggers[i].apply(s.trigger_cal[i].apply(raw.analog[4 + i])),
+        };
         let triggers = (trigger(0), trigger(1));
         let state = GamepadState {
             buttons: apply_rear_map(pressed, p.l4, p.r4),
@@ -117,7 +140,11 @@ mod tests {
     const REST: [u16; 6] = [2048, 2048, 2048, 2048, 900, 900];
 
     fn tick(e: &mut Engine, buttons: u32, analog: [u16; 6]) -> (GamepadState, Option<Event>) {
-        e.tick(RawInputs { buttons, analog })
+        e.tick(RawInputs {
+            buttons,
+            analog,
+            left_missing: false,
+        })
     }
 
     #[test]
@@ -137,6 +164,33 @@ mod tests {
         assert_eq!(s.buttons, Button::B.mask() | Button::R3.mask());
         assert_eq!((s.left, s.right), ((32767, 0), (0, -32767)));
         assert_eq!((s.triggers, s.l2, s.r2), ((0, 255), false, true));
+    }
+
+    #[test]
+    fn a_silent_left_grip_lets_go_and_the_right_grip_goes_on() {
+        let mut e = Engine::new(Settings::DEFAULT);
+        let mut raw = RawInputs {
+            buttons: Button::A.mask(),
+            analog: [0, 0, 3495, 2048, 0, 3200],
+            left_missing: false,
+        };
+        raw.set_left(Some(LeftInputs {
+            buttons: Button::L1.mask(),
+            analog: [3495, 2048, 3200],
+        }));
+        let (s, _) = e.tick(raw);
+        assert_eq!((s.left, s.right), ((32767, 0), (32767, 0)));
+        assert_eq!(s.triggers, (255, 255));
+        assert_eq!(s.buttons, Button::A.mask() | Button::L1.mask());
+
+        raw.set_left(None);
+        for _ in 0..DEBOUNCE_TICKS {
+            e.tick(raw);
+        }
+        let (s, _) = e.tick(raw);
+        assert_eq!((s.left, s.right), ((0, 0), (32767, 0)));
+        assert_eq!((s.triggers, s.l2), ((0, 255), false));
+        assert_eq!(s.buttons, Button::A.mask());
     }
 
     #[test]
