@@ -32,9 +32,12 @@ the controls, a shade darker. Only the letters on A, B, X and Y have colour.
   12 mm. The USB-C plug and the rubber lining hold the device in place, because the slot no longer stops it from sliding up or down.
 - **Bridge:** the sleeve belongs to the right grip and the steel slide to the left one. The charging port sits
   in a housing on the sleeve's lower edge, away from both hands. Nothing that carries charging current bends when the bridge slides.
-- **Flex cable:** it lies in the slide, turns back once near the slide's tip, and turns again under the sleeve's roof. That last fold
-  has a radius of 2.2 mm and rolls as the bridge moves, half as far as the bridge does. The free length between the sockets is 280 mm. Stick the
-  cable to the slide on one side of the folds and to the sleeve's roof on the other. The rest of the channel is free for the spring.
+- **Bridge wires:** four thin wires, loosely twisted together, join the two grip boards. They run along the slide, make a U-turn near its
+  tip, come back lower down, and make a second U-turn up to the sleeve's roof. Both turns lie flat in the bridge and have a radius of
+  10 mm. As the bridge moves, the second turn rolls half as far as the bridge does. Cut the wires 350 mm long from plug to plug. Tie the bundle to the slide
+  before the first turn, and to the sleeve's roof after the second one. The lower 6 mm of the channel is free for the spring.
+- **Plugs:** both sockets open away from the bridge, so the wires pass under the socket and loop back into it. The model keeps 3.4 mm free
+  for the plug and a loop of 4 mm radius behind it. The slot in the sleeve's end is 9 by 3.4 mm, so that a plug should pass through it.
 - **Phone grips:** a soft lining wraps each end of the phone: the end, the back and the front. A long fin presses on thinner
   phones and bends flat for thick ones. The front lip hides about 2 mm of each end of the screen.
 - **Texture:** the pictures show raised dots on the handles and a fine line round them. The CAD files are smooth.
@@ -55,8 +58,9 @@ apart from the edges of its openings and the thin lips beside the rubber seats.
 is stretched over a 335 g tablet. The bridge is longer than the first one, and its spring for the longer travel has not been chosen.
 A mechanical engineer should check all of these before tooling.
 
-**Do not use an ordinary FFC cable.** One [common type](https://www.we-online.com/components/products/datasheet/687716050002.pdf) is rated for only
-20 full folds. Order a flexible circuit with thin rolled copper, about 12 microns, and test it on the real bridge. Even that bends tighter than the
-[usual rule for moving circuits](https://jlcpcb.com/blog/flex-pcb-bend-radius), 100 times the thickness, so its life is not proven.
+**The wires' life is not tested.** The 10 mm turns are about 12 times the thickness of a 0.8 mm wire, inside the
+[usual advice for wires that roll](https://www.telewiretech.com/blogs/technical-resources/the-ultimate-guide-to-calculating-cable-bend-radius-static-vs-dynamic-limitations),
+10 to 15 times. That is a rule of thumb, so open and close a real bridge 10,000 times before ordering parts. Use wire no thicker than 0.8 mm over its
+insulation, because [the plug's contacts](https://static.rapidonline.com/pdf/12-1717_v1.pdf) take no more.
 
 The boards in the model have the same outline as `GRIP` in `../electronics/design.py`. Change both together.

@@ -22,7 +22,7 @@ buttons press ordinary switches.
 
 **Bridge wires.** The bridge stretches from 130 to 215 mm, so the two sockets, J2 on the right and J1 on the left, move from about
 150 to 240 mm apart. The wires fold up inside the steel slide, and the fold rolls each time the bridge moves.
-Use four separate stranded wires, 30 AWG with very fine strands and silicone insulation up to 1 mm thick over all, in JST SH housings:
+Use four separate stranded wires, 30 AWG with very fine strands and silicone insulation, no more than 0.8 mm thick over all (the most a JST SH contact takes), in JST SH housings:
 
 | Pin | Net | What it does |
 | --- | --- | --- |
