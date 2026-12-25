@@ -21,8 +21,6 @@ Limits marked * are our own targets, chosen without test data. Revisit them afte
 | Charging heat | No outside surface above 43 °C at 25 °C room temperature* | 3 | EVT |
 | Bypass charging | On phones that have the setting, the battery neither charges nor drains in 30 minutes of play | 5 | EVT |
 | Charger types | PD, PPS and plain USB chargers from ten makers all charge the phone | 3 | EVT |
-| Sound | No gaps in an hour of play, and no hum while charging | 3 | EVT |
-| Jack life | 5,000 insertions, the maker's own rating | 6 | DVT |
 | Charger fault | No voltage above the phone's request reaches the plug | 3 | EVT |
 | Static discharge | 4 kV contact and 8 kV air, recovers by itself | 5 | DVT |
 | Hot, cold and humid storage | Works after 48 h at 60 °C with 90% humidity, and 48 h at -20 °C* | 5 | DVT |
@@ -37,11 +35,10 @@ About 60 seconds on a jig. The firmware's test messages (`firmware/core/src/prot
 3. Press all 18 buttons and see each one turn on and off alone.
 4. Sweep both sticks and both triggers, then save the calibration.
 5. Check that the resting stick position is within limits.
-6. Measure current drawn: under 60 mA* without charging or headphones.
+6. Measure current drawn: under 60 mA* without charging.
 7. Plug in a charger and check the voltage at the phone plug.
-8. Plug a test load into the headphone jack. Check that the speaker appears and that both sides play a tone.
-9. Look at the shell gaps, print and colour against the signed sample.
-10. Print the serial number and store the results against it.
+8. Look at the shell gaps, print and colour against the signed sample.
+9. Print the serial number and store the results against it.
 
 ## Outgoing inspection
 

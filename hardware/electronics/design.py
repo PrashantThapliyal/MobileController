@@ -42,8 +42,7 @@ MCU_NETS = {
     "GPIO0": "BTN_B", "GPIO1": "BTN_A", "GPIO2": "BTN_Y", "GPIO3": "BTN_X", "GPIO4": "BTN_R1", "GPIO6": "BTN_RIGHT",
     "GPIO7": "BTN_LEFT", "GPIO8": "BTN_DOWN", "GPIO9": "BTN_UP",
     "GPIO11": "BTN_R4", "GPIO12": "BTN_R3", "GPIO13": "LED_DRV", "GPIO14": "BTN_MENU", "GPIO15": "BTN_HOME",
-    "GPIO16": "BTN_VIEW", "GPIO17": "BTN_SHARE", "GPIO18": "JACK", "GPIO19": "I2S_DIN", "GPIO20": "I2S_BCK",
-    "GPIO21": "I2S_LRCK", "GPIO22": "BTN_L4", "GPIO23": "BTN_L3", "GPIO24": "BTN_L1", "GPIO25": "MUX",
+    "GPIO16": "BTN_VIEW", "GPIO17": "BTN_SHARE", "GPIO22": "BTN_L4", "GPIO23": "BTN_L3", "GPIO24": "BTN_L1", "GPIO25": "MUX",
     "GPIO26": "ADC_A", "GPIO27": "ADC_B", "GPIO28": "ADC_C", "GPIO29": "ADC_D",
     "USB_DM": "MCU_DM", "USB_DP": "MCU_DP", "XIN": "XIN", "XOUT": "XOUT", "SWD": "SWDIO", "SWCLK": "SWCLK", "RUN": "RUN",
     "QSPI_SS": "FLASH_CS", "QSPI_SD0": "FLASH_D0", "QSPI_SD1": "FLASH_D1", "QSPI_SD2": "FLASH_D2", "QSPI_SD3": "FLASH_D3",
@@ -58,8 +57,8 @@ MUX = {"ADC_C": ("LT_F", "RX_F"), "ADC_D": ("RT_F", "RY_F")}   # input: (MUX low
 FLEX = {1: GND, 2: "LX", 3: "LY", 4: "LT", 5: GND, 6: V33, 7: "BTN_L1", 8: "BTN_L3", 9: "BTN_VIEW",
         10: "BTN_L4", 11: "BTN_UP", 12: "BTN_DOWN", 13: "BTN_LEFT", 14: "BTN_RIGHT", 15: "BTN_SHARE", 16: GND}
 
-# The 10-way cable between the right board and the port board, pin 1 to pin 1.
-CABLE = {1: "+5V", 2: GND, 3: "USB_DM", 4: "USB_DP", 5: GND, 6: "I2S_BCK", 7: "I2S_LRCK", 8: "I2S_DIN", 9: "JACK", 10: V33}
+# The 5-way cable between the right board and the port board, pin 1 to pin 1.
+CABLE = {1: "+5V", 2: GND, 3: "USB_DM", 4: "USB_DP", 5: GND}
 
 R = ("Device:R", "Resistor_SMD:R_0402_1005Metric")
 C = ("Device:C", "Capacitor_SMD:C_0402_1005Metric")
@@ -137,8 +136,8 @@ right = [
     two("R7", "1k", R, "LED_DRV", "LED_A", (22, -27, 0, "B"), "Microcontroller"),
     Part("D2", "white LED", "Device:LED", "LED_SMD:LED_0603_1608Metric", {2: "LED_A", 1: GND},
          (21.8, -33, 90, "F"), "Microcontroller"),
-    Part("J1", "To port board", "Controller:Conn_10", JST % (10, 10), {**CABLE, "MP": GND},
-         (8.2, 4.6, 270, "B"), "USB and power", mpn="SM10B-SRSS-TB"),
+    Part("J1", "To port board", "Controller:Conn_5", JST % (5, 5), {**CABLE, "MP": GND},
+         (8.2, 4.6, 270, "B"), "USB and power", mpn="SM05B-SRSS-TB"),
     Part("U2", "USBLC6-2SC6", "Controller:USBLC6", "Package_TO_SOT_SMD:SOT-23-6",
          {1: "USB_DM", 2: GND, 3: "USB_DP", 4: "USB_DP", 5: V33, 6: "USB_DM"}, (15, 2.5, 0, "B"),
          "USB and power", mpn="USBLC6-2SC6"),
@@ -178,9 +177,9 @@ left = [
     bumper("SW7", "BTN_L1", 16.75), rear("SW8", "BTN_L4"),
 ]
 
-# ---- port board: charging port, headphone jack and phone plug ----
+# ---- port board: charging port and phone plug ----
 VPH, VCHG, VIN, V5, VPD = "VBUS_PHONE", "VBUS_CHARGER", "VBUS_IN", "+5V", "PD_VDD"
-CHARGE, SMALL, AUDIO, PLUGS = "Charging", "Charging, small parts", "Headphones", "Connectors"
+CHARGE, SMALL, PLUGS = "Charging", "Charging, small parts", "Connectors"
 
 
 def pfet(ref, gate, drain):
@@ -208,15 +207,11 @@ port = [
          {**{p: GND for p in ("A1", "A12", "B1", "B12", "S1")}, **{p: VCHG for p in ("A4", "A9", "B4", "B9")},
           "A5": "CHG_CC1", "B5": "CHG_CC2", "A6": "CHG_DP", "B6": "CHG_DP", "A7": "CHG_DM", "B7": "CHG_DM",
           "A8": None, "B8": None}, None, PLUGS, mpn="TYPE-C-31-M-12", lcsc="C165948"),
-    # The plug's sleeve and second ring are both ground, so headphones and headsets of either wiring play.
-    Part("J2", "3.5 mm jack", "Controller:Jack", "Controller:Jack_PJ-342",
-         {2: GND, 3: "HP_L", 4: "JACK", 5: GND, 6: "HP_R", 7: None}, None, PLUGS,
-         mpn="PJ-342", lcsc="C668606"),
     Part("J3", "Phone plug wires", "Controller:Conn_8P", "Controller:WirePads_2x04",
          {1: VPH, 2: VPH, 3: GND, 4: GND, 5: "PH_CC1", 6: "PH_CC2", 7: "USB_DM", 8: "USB_DP"},
          None, PLUGS, mpn="PCB pads, no part"),
-    Part("J4", "To right board", "Controller:Conn_10", JST % (10, 10), {**CABLE, "MP": GND},
-         None, PLUGS, mpn="SM10B-SRSS-TB"),
+    Part("J4", "To right board", "Controller:Conn_5", JST % (5, 5), {**CABLE, "MP": GND},
+         None, PLUGS, mpn="SM05B-SRSS-TB"),
     # Two P-channel switches back to back. Charger to phone runs through both, and VBUS_IN between them
     # also feeds the controller, so the controller runs from the charger whenever one is connected.
     pfet("Q1", "PH_GATE", VPH), pfet("Q2", "CHG_GATE", VCHG),
@@ -228,10 +223,6 @@ port = [
          CHARGE, mpn="LDR6023C", lcsc="C2919628"),
     Part("U2", "HT7550-1", "Controller:HT7533", "Package_TO_SOT_SMD:SOT-89-3", {1: GND, 2: VIN, 3: V5},
          None, CHARGE, mpn="HT7550-1", lcsc="C347189"),
-    Part("U3", "ES8156", "Controller:ES8156", "Package_DFN_QFN:QFN-20-1EP_3x3mm_P0.4mm_EP1.65x1.65mm",
-         {1: GND, 2: GND, 3: "I2S_BCK", 4: V33, 5: V33, 6: GND, 7: "I2S_BCK", 8: "I2S_DIN", 9: "I2S_LRCK", 10: None,
-          11: "OUT_R", 12: None, 13: GND, 14: None, 15: "OUT_L", 16: V33, 17: "VRP", 18: "VMID", 19: GND, 20: None, 21: GND},
-         None, AUDIO, mpn="ES8156", lcsc="C2887138"),
 ]
 # The charging parts follow the typical circuit in the LDR6023C data sheet. R18 caps charging at 9 V and 2 A.
 port += [small(ref, value, R, a, b, SMALL) for ref, value, a, b in [
@@ -253,38 +244,30 @@ port += [
     small("C3", "10u 10V", C8, VPD, GND, SMALL),
     Part("D3", "RB521S-30", "Controller:Schottky", "Diode_SMD:D_SOD-523", {1: VPD, 2: V5}, None,
          CHARGE, mpn="RB521S-30", lcsc="C8523"),
-    small("C9", "1u", C, "VRP", GND, AUDIO), small("C10", "1u", C, "VMID", GND, AUDIO),
-    small("C11", "100n", C, V33, GND, AUDIO), small("C12", "1u", C, V33, GND, AUDIO),
-    small("C13", "22u", C8, "OUT_R", "AC_R", AUDIO), small("C14", "22u", C8, "OUT_L", "AC_L", AUDIO),
-    small("R19", "33", R, "AC_R", "HP_R", AUDIO), small("R20", "33", R, "AC_L", "HP_L", AUDIO),
-    small("R21", "1k", R, "HP_L", GND, AUDIO), small("R22", "1k", R, "HP_R", GND, AUDIO),
 ]
 # Found with a small search that shortens the connections, then checked by the router.
 PLACE = {
-    "J1": (-4.4, 5.3, 0, "F"), "J2": (6.2, 3.2, 0, "F"), "J3": (11.3, 19, 0, "F"), "J4": (14.5, 15.1, 270, "B"),
-    "Q1": (1.5, 19, 0, "F"), "Q2": (-6, 14.2, 270, "F"), "Q3": (2.7, 8.9, 180, "B"), "Q4": (13.1, 14.4, 90, "F"),
-    "D1": (7.8, 19.8, 0, "B"), "D2": (-9.2, 11.1, 180, "B"), "U1": (1, 13.7, 180, "B"), "U2": (-8.3, 19.1, 180, "B"),
-    "U3": (12.4, 6.1, 0, "B"), "R1": (-1.5, 17.3, 180, "B"), "R2": (1.1, 17.3, 0, "B"), "R3": (3.8, 17.8, 90, "B"),
-    "R4": (-3.9, 16.8, 90, "B"), "R5": (9.2, 16.3, 0, "B"), "R6": (8.4, 13.2, 0, "B"), "R7": (-5.6, 11.9, 0, "B"),
-    "R8": (-5.1, 13.8, 90, "B"), "R9": (7.1, 16.8, 270, "B"), "R10": (9.5, 17.7, 180, "B"), "R11": (-5.5, 10, 90, "B"),
-    "R12": (-2.2, 9.7, 0, "B"), "R13": (-3.7, 12.6, 270, "B"), "R14": (-6.9, 15.7, 0, "B"), "R15": (-8.6, 13.6, 180, "B"),
-    "R16": (-4.1, 10, 90, "B"), "R17": (-4.3, 7.7, 270, "B"), "R18": (5.7, 14.7, 90, "B"), "C4": (-0.2, 13.5, 270, "F"),
-    "C5": (-0.7, 15.3, 0, "F"), "C6": (7.7, 14.8, 0, "B"), "C7": (-6.5, 13.8, 90, "B"), "C8": (-2.8, 7.9, 270, "B"),
-    "C1": (-7.5, 19, 180, "F"), "C2": (-10.4, 19.4, 90, "F"), "C3": (-2.8, 19.1, 180, "B"), "D3": (0.4, 18.9, 0, "B"),
-    "C9": (12.4, 6, 180, "F"), "C10": (12.8, 4.6, 0, "F"), "C11": (12.4, 8.8, 0, "F"), "C12": (12.4, 7.4, 180, "F"),
-    "C13": (15.4, 6.9, 0, "F"), "C14": (8.7, 6.6, 90, "B"), "R19": (15.6, 8.7, 180, "F"), "R20": (5.8, 8.5, 90, "B"),
-    "R21": (6.3, 10.7, 0, "B"), "R22": (10.5, 9.6, 90, "B"),
+    "J1": (-4.4, 5.3, 0, "F"), "J3": (5.9, 9, 270, "F"), "J4": (5.1, 12.5, 270, "B"), "Q1": (1.5, 19, 0, "F"),
+    "Q2": (-6, 14.1, 270, "F"), "Q3": (-13.3, 15.2, 90, "B"), "Q4": (-5.4, 19, 90, "B"), "D1": (5.5, 20.5, 180, "B"),
+    "D2": (-10.9, 11.1, 180, "B"), "U1": (-3.9, 12.8, 270, "B"), "U2": (-11.7, 19.4, 90, "F"), "R1": (-8.6, 17.1, 0, "B"),
+    "R2": (-10.6, 16.6, 270, "B"), "R3": (-12.6, 14.7, 180, "F"), "R4": (-8.6, 19.1, 180, "B"), "R5": (-7.3, 19.3, 0, "F"),
+    "R6": (-2.7, 18.2, 90, "B"), "R7": (0.4, 10.6, 0, "B"), "R8": (1.9, 11.1, 90, "F"), "R9": (2.4, 15.2, 180, "F"),
+    "R10": (4.1, 7.4, 180, "B"), "R11": (-5.6, 7.4, 270, "B"), "R12": (-3.4, 8, 180, "B"), "R13": (-0.7, 11.9, 270, "F"),
+    "R14": (-0.3, 14, 180, "F"), "R15": (-9.7, 13.4, 180, "B"), "R16": (-1.8, 6, 90, "B"), "R17": (0.2, 6.4, 0, "B"),
+    "R18": (-7.7, 15, 270, "B"), "C4": (-7.7, 12.4, 90, "B"), "C5": (-2.3, 13.8, 90, "F"), "C6": (-0.1, 14.7, 270, "B"),
+    "C7": (-5.8, 5.4, 180, "B"), "C8": (-3.7, 6, 270, "B"), "C1": (-11.1, 19.9, 270, "B"), "C2": (-13.5, 19.5, 90, "B"),
+    "C3": (-11.6, 10, 180, "F"), "D3": (-10.2, 13.1, 90, "F"),
 }
 for part in port:
     part.at = PLACE[part.ref]
 BOARDS = {"right": right, "left": left, "port": port}
 GRIP = [(8.8, 38), (33, 38), (42, 26), (44, 0), (45, -20), (42, -30), (34, -37), (8.8, -37), (8.8, -28.6), (4, -28.6),
         (4, 31), (8.8, 31)]
-OUTLINE = {"right": GRIP, "left": GRIP, "port": [(-12, 7.8), (-9.4, 3), (18, 3), (18, 22), (-12, 22)]}
+OUTLINE = {"right": GRIP, "left": GRIP, "port": [(-17.4, 3), (8.6, 3), (8.6, 22), (-17.4, 22)]}
 # Copper areas on the front of the port board for the charging current (net, corners).
 POURS = {"port": [
     (VCHG, [(-8.2, 12.6), (-1.6, 12.6), (-1.6, 8.8), (-2.25, 8.8), (-2.25, 10.35), (-6.55, 10.35), (-6.55, 8.8),
             (-7.15, 8.8), (-7.15, 10.35), (-8.2, 10.35)]),
     (VIN, [(-7.1, 15.5), (-2.4, 15.5), (-2.4, 17.9), (0.2, 17.9), (0.2, 21.6), (-5.6, 21.6), (-5.6, 17.6), (-7.1, 17.6)]),
-    (VPH, [(2.8, 16.7), (5.4, 16.7), (5.4, 19.2), (11.1, 19.2), (11.1, 21.4), (2.8, 21.4)]),
+    (VPH, [(2.8, 16.7), (6.2, 16.7), (6.2, 9.3), (8.2, 9.3), (8.2, 21.4), (2.8, 21.4)]),
 ]}

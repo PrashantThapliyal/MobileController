@@ -1,25 +1,25 @@
-** Drc report for /home/user/MobileController/hardware/electronics/left-board.kicad_pcb **
-** Created on 2026-12-25 04:59:27 **
+** Drc report for /tmp/rb/left-board.kicad_pcb **
+** Created on 2026-12-25 15:23:17 **
 
 ** Found 6 DRC violations **
 [lib_footprint_issues]: The current configuration does not include the library 'Button_Switch_THT'.
     Local override; Severity: warning
     @(43.2500 mm, 26.8000 mm): Footprint SW7
+[lib_footprint_issues]: The current configuration does not include the library 'Button_Switch_SMD'.
+    Local override; Severity: warning
+    @(28.0000 mm, 66.0000 mm): Footprint SW8
 [lib_footprint_issues]: The current configuration does not include the library 'Connector_FFC-FPC'.
     Local override; Severity: warning
     @(50.5000 mm, 41.0000 mm): Footprint J1
+[lib_footprint_issues]: The current configuration does not include the library 'Capacitor_SMD'.
+    Local override; Severity: warning
+    @(42.0000 mm, 51.0000 mm): Footprint C2
 [lib_footprint_issues]: The current configuration does not include the library 'Package_TO_SOT_SMD'.
     Local override; Severity: warning
     @(35.0000 mm, 24.0000 mm): Footprint U1
 [lib_footprint_issues]: The current configuration does not include the library 'Capacitor_SMD'.
     Local override; Severity: warning
-    @(42.0000 mm, 51.0000 mm): Footprint C2
-[lib_footprint_issues]: The current configuration does not include the library 'Capacitor_SMD'.
-    Local override; Severity: warning
     @(31.4000 mm, 24.0000 mm): Footprint C1
-[lib_footprint_issues]: The current configuration does not include the library 'Button_Switch_SMD'.
-    Local override; Severity: warning
-    @(28.0000 mm, 66.0000 mm): Footprint SW8
 
 ** Found 0 unconnected pads **
 

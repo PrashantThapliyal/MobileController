@@ -15,8 +15,7 @@ bench = false
 gamepad-core = { path = "../core" }
 cortex-m = "0.7.7"
 cortex-m-rt = "0.7.5"
-critical-section = "1.2.0"
-embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread", "executor-interrupt"] }
+embassy-executor = { version = "0.10.0", features = ["platform-cortex-m", "executor-thread"] }
 embassy-futures = "0.1.2"
 # boot2-generic-03h reads the flash in the slowest, most common mode, so any brand of chip works.
 embassy-rp = { version = "0.10.0", features = ["rp2040", "time-driver", "critical-section-impl", "rom-func-cache", "boot2-generic-03h"] }
