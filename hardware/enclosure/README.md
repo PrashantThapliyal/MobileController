@@ -32,6 +32,9 @@ the controls, a shade darker. Only the letters on A, B, X and Y have colour.
   12 mm. The USB-C plug and the rubber lining hold the device in place, because the slot no longer stops it from sliding up or down.
 - **Bridge:** the sleeve belongs to the right grip and the steel slide to the left one. The charging port sits
   in a housing on the sleeve's lower edge, away from both hands. Nothing that carries charging current bends when the bridge slides.
+- **Flex cable:** it lies in the slide, turns back once near the slide's tip, and turns again under the sleeve's roof. That last fold
+  has a radius of 2.2 mm and rolls as the bridge moves, half as far as the bridge does. The free length between the sockets is 280 mm. Stick the
+  cable to the slide on one side of the folds and to the sleeve's roof on the other. The rest of the channel is free for the spring.
 - **Phone grips:** a soft lining wraps each end of the phone: the end, the back and the front. A long fin presses on thinner
   phones and bends flat for thick ones. The front lip hides about 2 mm of each end of the screen.
 - **Texture:** the pictures show raised dots on the handles and a fine line round them. The CAD files are smooth.
@@ -41,7 +44,7 @@ the controls, a shade darker. Only the letters on A, B, X and Y have colour.
 
 Print one of each, except six of `cap_r1` (trim the covers to fit). Add mirrored copies of `stick_r`,
 `trigger_r`, `bumper_r`, `rear_r` and `pad_r` for the left side. `share` and `view` are the left grip's small buttons, `home` and `menu` the right's. Print the shells and controls in PETG or resin and the pads in TPU. The slide is
-folded from 1 mm steel sheet.
+folded from 0.8 mm steel sheet.
 
 ## Checked, and not checked
 
@@ -52,5 +55,8 @@ apart from the edges of its openings and the thin lips beside the rubber seats.
 is stretched over a 335 g tablet. The bridge is longer than the first one, and its spring for the longer travel has not been chosen.
 A mechanical engineer should check all of these before tooling.
 
-**The left and right circuit boards still have the earlier control positions.** The sticks, face buttons, D-pad, small buttons, rear
-switches and trigger sensors have moved, so both boards must be laid out again before anyone orders them.
+**Do not use an ordinary FFC cable.** One [common type](https://www.we-online.com/components/products/datasheet/687716050002.pdf) is rated for only
+20 full folds. Order a flexible circuit with thin rolled copper, about 12 microns, and test it on the real bridge. Even that bends tighter than the
+[usual rule for moving circuits](https://jlcpcb.com/blog/flex-pcb-bend-radius), 100 times the thickness, so its life is not proven.
+
+The boards in the model have the same outline as `GRIP` in `../electronics/design.py`. Change both together.

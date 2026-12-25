@@ -21,11 +21,11 @@ buttons press ordinary switches. The chip has four analog inputs for six signals
 two of them between the triggers and the right stick.
 
 **Flex cable.** The bridge now stretches from 130 to 215 mm, so the two flex sockets move from about 150 to 240 mm apart.
-A standard 300 mm cable reaches, and about 150 mm of it must fold up inside the bridge when it is closed. That fold has not been
-drawn or tested.
+The cable's free length is 280 mm. It folds up inside the steel slide, and the 3D model shows the fold. Its radius is only 2.2 mm and it
+rolls each time the bridge moves, so an ordinary FFC would break early. Order a flexible circuit with thin rolled copper instead, and test its life.
 
 **Places.** The controls sit where `form.py` in the enclosure puts them. `design.py` holds a copy of those numbers, so change both.
-Both grip boards reach further down than the plain board in the 3D model, to carry the Home and Share buttons.
+The 3D model draws both grip boards with the same outline as `GRIP` here.
 
 **Charging.** The charger plugs into the port board, not the phone. Its current goes through two P-channel
 switches, Q2 and Q1, straight to the phone plug, and never crosses the other boards. An LDR6023C talks to the charger
