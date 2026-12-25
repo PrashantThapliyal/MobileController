@@ -1,6 +1,7 @@
 """Studio pictures of the 3D model. python3 render.py built.json OUT_DIR [views] [samples]   (needs `pip install bpy`)"""
 import sys,json,base64,math,os
-import numpy as np, bpy
+import numpy as np
+import bpy
 from mathutils import Vector, Matrix
 src,out=sys.argv[1],sys.argv[2]; views=sys.argv[3].split(","); samples=int(sys.argv[4]); W=int(sys.argv[5]) if len(sys.argv)>5 else 1600
 clear="--clear" in sys.argv
@@ -28,7 +29,7 @@ def pick(n):
     if n=="phone": return "phone"
     if n in ("usb_port","plug"): return "steel"
     if n.startswith("slide"): return "steel"
-    if n.startswith(("board","module","screw","ports","jack")): return "pcb"
+    if n.startswith(("board","module","screw","ports")): return "pcb"
     return "graph"
 for b in d["bodies"]:
     s=d["shapes"][b["shape"]]; P=arr(s["positions"],np.float32).reshape(-1,3); I=arr(s.get("indices",s.get("triangles")),np.uint32).reshape(-1,3)
@@ -51,11 +52,11 @@ for b in d["bodies"]:
         for p in me.polygons:
             if p.normal.z>.999 and abs(p.center.z-20.9)<.01: p.material_index=1
 sc.render.engine="CYCLES"; sc.cycles.samples=samples; sc.cycles.use_denoising=True; sc.cycles.device="CPU"; sc.cycles.max_bounces=6
-sc.view_settings.view_transform="AgX"; sc.view_settings.look="AgX - Medium High Contrast"; sc.view_settings.exposure=.35
+sc.view_settings.view_transform="AgX"; sc.view_settings.look="AgX - Medium High Contrast"; sc.view_settings.exposure=1
 w=bpy.data.worlds.new("w"); sc.world=w; w.use_nodes=True; w.node_tree.nodes["Background"].inputs[0].default_value=(.93,.94,.96,1); w.node_tree.nodes["Background"].inputs[1].default_value=.4
 def area(loc,size,power,at=(0,0,0)):
     l=bpy.data.lights.new("a","AREA"); l.shape="RECTANGLE"; l.size,l.size_y=size; l.energy=power; o=bpy.data.objects.new("a",l); sc.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(at)-Vector(loc)).to_track_quat("-Z","Y").to_euler()
-V={"hero":((-150,-330,300),(4,-10,0),46),"front":((0,0,900),(0,-6,0),82),"back":((130,330,-230),(0,-2,-2),42),"shoulder":((235,190,95),(103,34,2),50),"grip":((250,-215,-160),(104,-10,-4),50),"ports":((-70,-300,-95),(12,-22,-3),78),"open":((-150,-165,125),(88,-4,4),66),"side":((560,40,-10),(100,0,0),82),"top":((104,430,20),(104,0,0),82)}
+V={"hero":((-150,-330,300),(4,-10,0),46),"front":((0,0,900),(0,-6,0),82),"back":((130,330,-230),(0,-2,-2),42),"shoulder":((235,190,95),(103,34,2),50),"grip":((250,-215,-160),(104,-10,-4),50),"ports":((-70,-300,-95),(12,-22,-3),78),"open":((-150,-165,125),(88,-4,4),66),"low":((60,-420,140),(40,-20,0),62),"palm":((330,-200,-190),(104,-14,-4),50),"side":((560,40,-10),(100,0,0),82),"top":((104,430,20),(104,0,0),82)}
 cam=bpy.data.cameras.new("c"); co=bpy.data.objects.new("c",cam); sc.collection.objects.link(co); sc.camera=co; cam.clip_end=5000
 sc.render.film_transparent=clear; sc.render.image_settings.file_format="PNG"; sc.render.image_settings.color_mode="RGBA" if clear else "RGB"
 for v in views:
@@ -64,9 +65,9 @@ for v in views:
     loc,at,lens=V[v]; f=-1 if loc[2]<-50 or v=="back" else 1
     area((-260,220,420*f),(420,260),1.5e6,at); area((420,-40,180*f),(120,420),0.55e6,at); area((-60,-420,120*f),(500,120),0.3e6,at)
     co.location=loc; dr=Vector(at)-Vector(loc); up="Y"; co.rotation_euler=dr.to_track_quat("-Z",up).to_euler()
-    if v in("front","hero","back","shoulder","grip","side","top","ports","open"):
+    if v in("front","hero","back","shoulder","grip","side","top","ports","open","low","palm"):
         # keep the phone's screen side up or towards the viewer
         z=-dr.normalized(); upv=Vector((0,0,1)) if v not in("back","front","hero") else Vector((0,1,0)); 
-        if v=="grip": upv=Vector((0,1,0))
+        if v in("grip","palm"): upv=Vector((0,1,0))
         x=upv.cross(z).normalized(); y=z.cross(x); co.matrix_world=Matrix(((x.x,y.x,z.x,loc[0]),(x.y,y.y,z.y,loc[1]),(x.z,y.z,z.z,loc[2]),(0,0,0,1)))
     cam.lens=lens; sc.render.resolution_x=W; sc.render.resolution_y=int(W*.62); sc.render.filepath=os.path.join(out,v+".png"); bpy.ops.render.render(write_still=True)
