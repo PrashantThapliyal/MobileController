@@ -1,7 +1,12 @@
-# Electronics, revision C
+# Electronics, revision D
+
+**Do not make the right board yet.** `right-board.kicad_pcb` is out of date: its stick pads are wrong, and it still
+has the 10-way connector for the old port board. The right board's schematic and `design.py` are correct. It gets
+routed again once the final places of the stick and buttons are set. The left board had the same wrong stick pads,
+and that is fixed.
 
 Three two-layer boards. There is one in each grip, and a small **port board** in a housing on
-the lower edge of the bridge, behind the charging port and the headphone jack.
+the lower edge of the bridge, behind the charging port.
 
 | File | What it is |
 | --- | --- |
@@ -30,21 +35,18 @@ Whether the battery is really left out while playing (bypass charging) is a sett
 part is to pass the charger's power and keep the USB data link alive. Some phones also want a charger that offers PPS,
 and it is not confirmed that the LDR6023C passes PPS on.
 
-**Headphones.** The phone sees the controller as a USB speaker while a plug is in the jack. The RP2040 sends the
-sound to an ES8156 converter beside the jack. It is sound out only, with no microphone. The controller reconnects
-for a moment when a plug goes in or comes out.
-
-**Port cable.** Ten wires join the port board to the right board, pin 1 to pin 1: 5 V, 3.3 V, USB data, three sound
-lines, the plug-inserted contact and two grounds. It runs about 80 mm through a duct in the bridge sleeve, beside the eight
-wires to the phone's plug. The sleeve is fixed to the right grip, so neither bends in use.
+**Port cable.** Five wires join the port board to the right board, pin 1 to pin 1: 5 V, USB data and two grounds.
+It runs through a duct in the bridge sleeve, beside the eight wires to the phone's plug. The sleeve is fixed to the
+right grip, so neither bends in use.
 
 ## What is checked
 
 - The netlist that KiCad reads back from each schematic equals the design data.
-- KiCad's rule check finds no unconnected pads, shorts or clearance errors on any of the three boards. It still
-  lists the following. The stock footprint libraries were not configured on the build machine. On the right board, C2 stands
-  slightly inside the main chip's keep-out outline. On the port board, J1 and Q2, and J4 and U3, overlap in the same way,
-  and two silkscreen lines reach the board edge. Check these spacings with the assembler.
+- KiCad's rule check finds no unconnected pads, shorts or clearance errors on the left and port boards. It still
+  lists the following. The stock footprint libraries were not configured on the build machine. On the port board, J1
+  stands slightly inside Q2's keep-out outline, and two silkscreen lines reach the board edge. Check these spacings
+  with the assembler.
+- The pads and nets on the left and port boards equal the design data.
 - The pin table matches the firmware's pin assignment, and the firmware builds.
 
 No board has been made, and nothing here has carried current.
@@ -58,21 +60,20 @@ No board has been made, and nothing here has carried current.
    the module that you buy.
 3. **Find a source for the LDR6023C.** The distributor checked had none. Ask the maker for its firmware options too, PPS among them.
 4. Check the load on the HT7550. Its data sheet allows 100 mA at most, and the controller is estimated to need less
-   than that. Measure it on the first board with loud headphones.
-5. Compare the PJ-342 footprint with a real jack. It was drawn from the maker's drawing.
-6. Order the membrane contacts with a carbon or gold finish.
-7. Check the pin order of the SGM3157, HAL49E, crystal and flash chip against their data sheets. The usual pin orders
+   than that. Measure it on the first board.
+5. Order the membrane contacts with a carbon or gold finish.
+6. Check the pin order of the SGM3157, HAL49E, crystal and flash chip against their data sheets. The usual pin orders
    were used. The BY25Q80 flash was nearly out of stock. W25Q16JV is a common substitute in the same narrow package.
-8. Check that USB data still works well over the longer path: phone plug to port board and back, about 160 mm of cable.
+7. Check that USB data still works well over the longer path: phone plug to port board and back, about 160 mm of cable.
    Check the temperature inside the port housing while charging at 18 W.
-9. Measure the charger voltage on the first board and check that it stays below the limits of the regulators and the SMF22A diodes.
+8. Measure the charger voltage on the first board and check that it stays below the limits of the regulators and the SMF22A diodes.
 
 ## Rebuild
 
 ```
 python3 gen_schematic.py
 /usr/bin/python3 gen_pcb.py          # needs KiCad 7's python module, numba and matplotlib
-python3 -m pytest
+/usr/bin/python3 -m pytest
 ```
 
 `gen_pcb.py` overwrites the board files, so stop using it once an engineer has edited them by hand.

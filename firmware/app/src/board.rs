@@ -15,7 +15,6 @@ pub struct Pins {
     pub y: Peri<'static, PIN_2>,
     pub x: Peri<'static, PIN_3>,
     pub r1: Peri<'static, PIN_4>,
-    pub jack: Peri<'static, PIN_18>,
     pub r4: Peri<'static, PIN_11>,
     pub r3: Peri<'static, PIN_12>,
     pub led: Peri<'static, PIN_13>,
@@ -46,8 +45,6 @@ pub struct Board {
     /// Every switch pulls its pin to ground.
     switches: [(Button, Input<'static>); BUTTON_COUNT],
     led: Output<'static>,
-    /// A contact in the headphone jack. It rests on ground until a plug lifts it.
-    jack: Input<'static>,
 }
 
 impl Board {
@@ -71,7 +68,6 @@ impl Board {
                 Share share, Up up, Down down, Left left, Right right, L4 l4, R4 r4,
             ],
             led: Output::new(p.led, Level::Low),
-            jack: Input::new(p.jack, Pull::Up),
         }
     }
 
@@ -108,10 +104,6 @@ impl Board {
             .map(|_| self.adc.blocking_read(channel).unwrap_or(2048))
             .sum();
         sum / 4
-    }
-
-    pub fn headphones_plugged(&self) -> bool {
-        self.jack.is_high()
     }
 
     pub fn set_led(&mut self, on: bool) {

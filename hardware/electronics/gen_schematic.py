@@ -27,7 +27,7 @@ free = [(n, p) for n, p in mcu if p not in design.MCU_NETS]
 half = len(used) // 2 + 1
 SYMBOLS = {
     "RP2040": (used[:half], used[half:] + free),
-    "Conn_6P": conn(6, False), "Conn_8P": conn(8, False), "Conn_10": conn(10), "Conn_16": conn(16),
+    "Conn_6P": conn(6, False), "Conn_8P": conn(8, False), "Conn_5": conn(5), "Conn_16": conn(16),
     "Stick": ([("1", "VX"), ("2", "X"), ("3", "GX"), ("4", "VY"), ("5", "Y"), ("6", "GY")], [("7", "SW"), ("8", "SWG")]),
     "Hall": ([("1", "VCC"), ("3", "GND")], [("2", "OUT")]),
     "USBLC6": ([("1", "IO1"), ("2", "GND"), ("3", "IO2")], [("6", "IO1"), ("5", "VBUS"), ("4", "IO2")]),
@@ -41,11 +41,8 @@ SYMBOLS = {
     "PFET_SO8": ([("1", "S"), ("2", "S"), ("3", "S"), ("4", "G")], [("5", "D"), ("6", "D"), ("7", "D"), ("8", "D")]),
     "USB_C": ([("A4", "VBUS"), ("A9", "VBUS"), ("B4", "VBUS"), ("B9", "VBUS"), ("A5", "CC1"), ("B5", "CC2"), ("A6", "D+"), ("B6", "D+"), ("A7", "D-"), ("B7", "D-")],
               [("A1", "GND"), ("A12", "GND"), ("B1", "GND"), ("B12", "GND"), ("S1", "SHIELD"), ("A8", "SBU1"), ("B8", "SBU2")]),
-    "Jack": ([("3", "TIP"), ("4", "TIP_SW"), ("6", "RING1"), ("7", "RING1_SW")], [("2", "RING2"), ("5", "SLEEVE")]),
     "LDR6023C": ([("8", "C0CC1"), ("7", "C0CC2"), ("13", "C1CC1"), ("12", "C1CC2"), ("10", "EN_D+"), ("9", "ADC_D-"), ("11", "VDET0"), ("3", "ANADET")],
                  [("16", "VDD"), ("15", "PDLDO"), ("2", "VBEN"), ("5", "VADPEN"), ("4", "VLIMITED"), ("14", "POL"), ("6", "RESETOUT"), ("1", "VSS")]),
-    "ES8156": ([("4", "DVDD"), ("5", "PVDD"), ("16", "AVDD"), ("3", "MCLK"), ("7", "SCLK"), ("9", "LRCK"), ("8", "SDIN"), ("20", "SDOUT"), ("1", "CDATA"), ("2", "CCLK"), ("19", "CE")],
-               [("15", "LOUTP"), ("14", "LOUTN"), ("11", "ROUTP"), ("12", "ROUTN"), ("10", "HPCOM"), ("17", "VRP"), ("18", "VMID"), ("6", "DGND"), ("13", "AGND"), ("21", "PAD")]),
 }
 
 
@@ -65,7 +62,7 @@ def geometry(name):
 def symbol_text(name, prefix=""):
     w, top, rows, pins = geometry(name)
     names = {n: t for side in SYMBOLS[name] for n, t in side}
-    ref = "U" if name in ("RP2040", "Hall", "Flash", "SPDT", "USBLC6", "HT7533", "LDR6023C", "ES8156") else {"Stick": "ST", "TVS": "D", "Schottky": "D", "NFET": "Q", "PFET_SO8": "Q", "Crystal": "Y"}.get(name, "J")
+    ref = "U" if name in ("RP2040", "Hall", "Flash", "SPDT", "USBLC6", "HT7533", "LDR6023C") else {"Stick": "ST", "TVS": "D", "Schottky": "D", "NFET": "Q", "PFET_SO8": "Q", "Crystal": "Y"}.get(name, "J")
     out = [f'(symbol "{prefix}{name}" (in_bom yes) (on_board yes)',
            f'(property "Reference" "{ref}" (at 0 {top + 5.08:.2f} 0) (effects (font (size 1.27 1.27))))',
            f'(property "Value" "{name}" (at 0 {top + 3.2:.2f} 0) (effects (font (size 1.27 1.27))))',
@@ -106,7 +103,7 @@ COLUMNS = {
     "right": [["Microcontroller"], ["Analog filters", "USB and power"], ["Stick and trigger", "Connectors"],
               ["Buttons"]],
     "left": [["Connectors"], ["Stick and trigger"], ["Buttons"]],
-    "port": [["Connectors"], ["Charging"], ["Charging, small parts"], ["Headphones"]],
+    "port": [["Connectors"], ["Charging"], ["Charging, small parts"]],
 }
 
 
@@ -193,12 +190,6 @@ def footprints():
     body.append('(fp_rect (start -8 -8) (end 8 8) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))')
     footprint("WirePads_2x04", "Pads for the eight wires of the phone plug",
               [f'(pad "{i + 1}" smd roundrect (at {-3.9 + 2.6 * (i % 4):.2f} {-1.3 + 2.6 * (i // 4):.2f}) (size 2 1.8) (layers "F.Cu" "F.Mask") (roundrect_rratio 0.2))' for i in range(8)])
-    peg = '(pad "" np_thru_hole circle (at 0 {:.2f}) (size 1.5 1.5) (drill 1.5) (layers "*.Cu" "*.Mask"))'
-    side = '(pad "{}" smd rect (at {:.2f} {:.2f}) (size {:.2f} 1.5) (layers "F.Cu" "F.Paste" "F.Mask"))'
-    body = [peg.format(-2.4), peg.format(-9.4), side.format(2, -3.6, -2.2, 2), side.format(3, -3.6, -9.5, 2), side.format(4, -3.9, -11.5, 2.6),
-            side.format(5, 3.6, -2.2, 2), side.format(6, 3.6, -5.5, 2), side.format(7, 3.6, -11, 2),
-            '(fp_rect (start -3.2 -12) (end 3.2 0) (stroke (width 0.1) (type solid)) (fill none) (layer "F.Fab"))']
-    footprint("Jack_PJ-342", "PJ-342 3.5 mm jack, from the maker's drawing. The origin is the middle of the body's front edge.", body)
     footprint("Stick_Module_PROVISIONAL", "PROVISIONAL pin positions. Redraw from the chosen module's drawing before ordering.", body)
 
 

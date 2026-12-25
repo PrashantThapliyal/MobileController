@@ -61,14 +61,25 @@ def test_charging_current_passes_both_switches():
 
 
 def test_pin_table_matches_the_firmware():
-    source = "".join(open(f"{HERE}/../../firmware/app/src/{name}.rs").read() for name in ("board", "audio"))
+    source = open(f"{HERE}/../../firmware/app/src/board.rs").read()
     firmware = dict(re.findall(r"pub (\w+): Peri<'static, (PIN_\w+)>", source))
     table = {r["net"]: r["port"] for r in csv.DictReader(open(f"{HERE}/pinout.csv")) if r["net"]}
-    special = dict(jack="JACK", data="I2S_DIN", bit_clock="I2S_BCK", word_clock="I2S_LRCK",
-                   led="LED_DRV", mux="MUX", adc_a="ADC_A", adc_b="ADC_B", adc_c="ADC_C", adc_d="ADC_D")
+    special = dict(led="LED_DRV", mux="MUX", adc_a="ADC_A", adc_b="ADC_B", adc_c="ADC_C", adc_d="ADC_D")
     for name, port in firmware.items():
         assert table[special.get(name, f"BTN_{name.upper()}")] == port.replace("PIN_", "GPIO"), name
-    assert len(firmware) == 28
+    assert len(firmware) == 24
+
+
+OLD_RIGHT = pytest.mark.xfail(strict=True, reason="right-board.kicad_pcb is out of date, see README.md")
+
+
+@pytest.mark.parametrize("side", [pytest.param("right", marks=OLD_RIGHT), "left", "port"])
+def test_boards_match_the_design_data(side):
+    """Every pad on a routed board has the net that the design gives it. Run with KiCad's python."""
+    pcbnew = pytest.importorskip("pcbnew")
+    board = pcbnew.LoadBoard(f"{HERE}/{side}-board.kicad_pcb")
+    got = {(f.GetReference(), p.GetNumber()): p.GetNetname() for f in board.GetFootprints() for p in f.Pads() if p.GetNumber()}
+    assert got == {(p.ref, str(n)): net or "" for p in design.BOARDS[side] for n, net in p.nets.items()}
 
 
 def test_analog_switches_match_the_firmware():
