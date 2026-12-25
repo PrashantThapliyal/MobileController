@@ -22,7 +22,7 @@ buttons press ordinary switches.
 
 **Bridge wires.** The bridge stretches from 130 to 215 mm, so the two sockets, J2 on the right and J1 on the left, move from about
 150 to 240 mm apart. The wires fold up inside the steel slide, and the fold rolls each time the bridge moves.
-Use four separate stranded wires, 30 AWG with very fine strands and silicone insulation up to 1 mm thick over all, in JST SH housings:
+Use four separate stranded wires, 30 AWG with very fine strands and silicone insulation, no more than 0.8 mm thick over all (the most a JST SH contact takes), in JST SH housings:
 
 | Pin | Net | What it does |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ too much. That version is in the git history, commit 14b0216. The bending life o
 If the left grip goes silent for 10 ms, the main chip treats its controls as released.
 
 **Places.** The controls sit where `form.py` in the enclosure puts them. `design.py` holds a copy of those numbers, so change both.
-Both grip boards reach further down than the plain board in the 3D model, to carry the Home and Share buttons.
+The 3D model draws both grip boards with the same outline as `GRIP` here.
 
 **Charging.** The charger plugs into the port board, not the phone. Its current goes through two P-channel
 switches, Q2 and Q1, straight to the phone plug, and never crosses the other boards. An LDR6023C talks to the charger
