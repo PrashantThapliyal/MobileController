@@ -1,0 +1,27 @@
+[package]
+name = "left-grip-firmware"
+version = "0.1.0"
+edition = "2021"
+description = "Firmware for the left grip, PY32F003: reads its controls and sends them to the main chip"
+license = "UNLICENSED"
+publish = false
+
+[[bin]]
+name = "left-grip-firmware"
+test = false
+bench = false
+
+[dependencies]
+gamepad-core = { path = "../core" }
+cortex-m = "0.7.7"
+cortex-m-rt = "0.7.5"
+embedded-hal-02 = { package = "embedded-hal", version = "0.2.7", features = ["unproven"] }
+nb = "1.1.0"
+panic-reset = "0.1.1"
+py32f0xx-hal = { version = "0.6.1", features = ["py32f003xx6"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = 2

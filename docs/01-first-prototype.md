@@ -14,7 +14,7 @@ The aim is to answer four questions with cheap parts, before paying for moulds o
 | Raspberry Pi Pico (RP2040) development board | 1 |
 | Hall or TMR stick module, the exact model you may use in production, with breakout boards | 2 |
 | HAL49E sensors and 4 x 2 mm magnets | 4 each |
-| SGM3157 analog switches on breakout boards | 2 |
+| PY32F003 development board, for the left grip, and a programmer for it (SWD) | 1 |
 | Tactile push buttons | 18 |
 | USB-C plug breakout, 5.1 kΩ and 1 kΩ resistors, 10 nF capacitors | 1 set |
 | LDR6023C and its reference board, from the maker or a distributor | 1 |
@@ -23,18 +23,18 @@ The aim is to answer four questions with cheap parts, before paying for moulds o
 
 ## Wire
 
-Follow `hardware/electronics/pinout.csv` by **port name**, not package pin number, because the Pico has its
-own pin numbers. The Pico uses GPIO23, GPIO24, GPIO25 and GPIO29 itself, so L3, L1, the switch control and one
-analog input clash with it. Test those four on a bare RP2040 board that brings out every pin, or leave them out at first. Each button goes from its port to ground. The chip's own pull-ups are used. Each
-stick and trigger output goes through 1 kΩ, with 10 nF to ground after it. The left stick then goes straight to its
-ports. The right stick and both triggers go through the two analog switches, as `design.py` shows. Power sticks and
-sensors from 3.3 V. 
+Follow `hardware/electronics/pinout.csv` for the Pico and `left-pinout.csv` for the left board, by **port name** and not by package
+pin number. The Pico uses GPIO24 and GPIO25 itself. GPIO25 also drives its light and receives from the left board, so if that link has
+errors, test it on a bare RP2040 board that brings out every pin. Each button goes from its port to ground. The chips' own pull-ups are used.
+Each stick and trigger output goes through 1 kΩ, with 10 nF to ground after it, and then to its port. Join the two boards with
+four wires as in the table in `hardware/electronics/README.md`. Power sticks and sensors from 3.3 V.
 
 ## Try, in this order
 
 | Step | Pass when |
 | --- | --- |
 | Flash the firmware and plug into Windows or Linux | It appears as one gamepad with 2 sticks, 2 triggers, a hat and 14 more buttons |
+| Pull out the wires between the two boards while holding a left button | The button lets go, the right side keeps working, and the left side is back when you reconnect it |
 | Plug into each Android phone | Every control acts correctly in a gamepad tester app and in two games |
 | Plug into an iPhone | Write down exactly what happens. This decides the iPhone plan |
 | Unplug and replug 50 times | It is recognised every time |
