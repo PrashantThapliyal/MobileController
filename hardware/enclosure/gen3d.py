@@ -1,5 +1,6 @@
 """Writes the 3D model source. Set CAD_PROJECT to choose the output folder."""
 import os
+import numpy as np
 from form import loft_rows, trigger_rows
 P=os.environ.get("CAD_PROJECT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "source"))+"/"
 os.makedirs(P,exist_ok=True)
@@ -17,9 +18,28 @@ OUT_S,OUT_L=loft("o","out"); IN_S,IN_L=loft("i","in")
 def seam_line(d): return f"path([-9, {44.6+d}], line([33, {44.6+d}]), spline([[40.5, {43.2+d}], [46, {38.6+d}], [52, {33+d}]]), line([60, {33+d}]), line([60, 70]), line([-9, 70]))"
 # The trigger seen from above: wide at the root, narrower and rounded at the tip.
 def trig_hole(g,floor): return f"polygon([[{10.2-g}, 4.3], [{39.8+g}, 4.3], [{38.5+g}, {floor}], [{11.5-g}, {floor}]])"
-PADDLE="spline([[42, 4.6], [38.6, 8.6], [33.4, 6.4], [26.6, -5], [22, -17], [23.6, -22.6], [28.8, -22.2], [36, -12]])"
-PADDLE_IN="spline([[41.5, 4.6], [38.4, 8.1], [33.8, 6], [27.1, -5.2], [22.5, -17.1], [23.95, -22.1], [28.5, -21.7], [35.55, -11.8]])"
-SCREWS=[(5,35.2),(5,-33),(33,-45)]
+# A slim lever on the back of each grip. It crosses the handle, so the middle or ring finger rests along it.
+PADDLE_LINE=[(37,1.5),(31.5,-6.2),(25,-14.6),(18.2,-22.8),(12.8,-29)]
+PADDLE_W=[8,11,11.8,10.8,8]
+def blade(grow):
+    """Outline of the lever, grown by a gap on every side."""
+    P=np.array(PADDLE_LINE); W=np.array(PADDLE_W)/2+grow; T=np.gradient(P,axis=0); T/=np.hypot(*T.T)[:,None]; N=np.c_[-T[:,1],T[:,0]]
+    a=[P[i]+N[i]*W[i] for i in range(len(P))]; b=[P[i]-N[i]*W[i] for i in reversed(range(len(P)))]
+    r=0.5**0.5
+    tip=lambda i,s:[P[i]+(T[i]*s+N[i]*q)*W[i]*r if q else P[i]+T[i]*s*W[i] for q in (s,0,-s)] if s>0 else [P[i]+(-T[i]+N[i]*q)*W[i]*r if q else P[i]-T[i]*W[i] for q in (-1,0,1)]
+    pts=tip(0,-1)+a+tip(-1,1)+b
+    return "spline(["+", ".join(f"[{x:.2f}, {y:.2f}]" for x,y in pts)+"])"
+PADDLE,PADDLE_IN=blade(0.5),blade(0)
+# Charging port and headphone jack, side by side on the slanted inner edge under the phone. u runs along that edge, v into the grip.
+PORT_AT=(6.5,-54.5); K=0.5**0.5
+def uv(u,v,z=None):
+    x,y=PORT_AT[0]+(u+v)*K,PORT_AT[1]+(v-u)*K
+    return f"[{x:.3f}, {y:.3f}]" if z is None else f"[{x:.3f}, {y:.3f}, {z}]"
+def patch(u0,u1,v0,v1): return f"polygon([{uv(u0,v0)}, {uv(u1,v0)}, {uv(u1,v1)}, {uv(u0,v1)}])"
+USB_U,JACK_U,BOARD_TOP=-4.4,6.2,-4.4
+USB_Z,JACK_Z=BOARD_TOP+1.6,BOARD_TOP+2.55
+PORT_OUTLINE=[(-12,7.8),(-9.4,3),(18,3),(18,22),(-12,22)]
+SCREWS=[(5,35.2),(5,-33),(40,-46)]
 GRIP=f"""part "Grip shell" {{
   material "ABS"
   {WHITE}
@@ -41,10 +61,10 @@ GRIP=f"""part "Grip shell" {{
   let screws = [{', '.join(f'[{a}, {b}]' for a,b in SCREWS)}]
   sketch post_a on xy(-12.6) {{ s = circle(d: 6, center: screws[0]) }}
   post_1 = extrude(post_a, 29.4)
-  sketch post_b on xy(-17) {{ s = circle(d: 6, center: screws[1]) }}
-  post_2 = extrude(post_b, 33.4)
-  sketch post_c on xy(-16) {{ s = circle(d: 6, center: screws[2]) }}
-  post_3 = extrude(post_c, 30.8)
+  sketch post_b on xy(-21.8) {{ s = circle(d: 6, center: screws[1]) }}
+  post_2 = extrude(post_b, 38.2)
+  sketch post_c on xy(-20.6) {{ s = circle(d: 6, center: screws[2]) }}
+  post_3 = extrude(post_c, 34.6)
   sketch pilot_plan on xy(5.5) {{ s = repeat(circle(d: 1.8), at: screws) }}
   pilots = cut(pilot_plan, depth: 14)
   sketch clear_plan on xy(seam_z) {{ s = repeat(circle(d: 2.5), at: screws) }}
@@ -56,17 +76,16 @@ GRIP=f"""part "Grip shell" {{
   sketch stick_plan on xy(40) {{ s = circle(d: 20.4, center: STICK) }}
   stick_hole = cut(stick_plan, depth: 29)
 CONTROLS
-  sketch small_plan on xy(40) {{ s = repeat(circle(d: 6), at: [[13.5, -33], [23.5, -33]]) }}
+  sketch small_plan on xy(40) {{ s = repeat(circle(d: 6), at: SMALL) }}
   small_holes = cut(small_plan, depth: 29)
   // The bumper takes the whole top edge, with one even gap.
   sketch bumper_plan on xy(40) {{ s = {seam_line(-0.7)} }}
   bumper_gap = cut(bumper_plan, depth: 36)
-  // The trigger comes out of the back of the top edge.
-  // Seen from behind, it is an even gap with round corners that narrows along with the trigger.
-  sketch trig_plan on xy(4.3) {{ s = rect(30.6, 32, center: [25, 58.3], corner: 3.2) }}
-  trigger_hole = cut(trig_plan, depth: 30, draft: 4.5 deg)
-  sketch rear_plan on xy(-9) {{ s = {PADDLE} }}
-  rear_hole = cut(rear_plan, depth: 20)
+  // The trigger comes out of the back of the top edge. The opening follows the trigger's own back,
+  // with room for its 9 degree swing, so no dark hollow shows behind it.
+TRIGGER_HOLE
+  sketch rear_plan on xy(-7.5) {{ s = {PADDLE} }}
+  rear_hole = cut(rear_plan, depth: 30)
   seam = split(by: xy(seam_z), half: half)
   frame base = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
   frame rail = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 1, 0])
@@ -74,16 +93,26 @@ CONTROLS
   frame hinge = place(origin: [0, 42.6, 0.2], z: [1, 0, 0], x: [0, 1, 0])
   frame stick_pivot = place(origin: [STICKX, 8], z: [0, 0, 1], x: [1, 0, 0])
 }}"""
-def grip(name,title,stick,ctrl):
-    w(name,GRIP.replace("Grip shell",title).replace("STICKX",{"up":"25, 24","low":"18.5, -11"}[stick]).replace("STICK",stick).replace("CONTROLS",ctrl))
+TRIG=[(4.3,42.2,15.4),(0,42.2,15.3),(-3.5,42.2,15.1),(-5.6,43,14.9),(-7.4,45.4,14.8),(-9.4,48.4,14.7),(-12,50,14.5),(-20,51.5,14.5)]
+TRIG_S="\n".join(f"  sketch h{i} on xy({z}) {{ s = rect({2*h}, {74-f:.2f}, center: [25, {(74+f)/2:.2f}], corner: 3) }}" for i,(z,f,h) in enumerate(TRIG))+"\n  trigger_hole = cut(loft: ["+", ".join(f"h{i}" for i in range(len(TRIG)))+"])"
+def grip(name,title,stick,ctrl,small):
+    w(name,GRIP.replace("SMALL",small).replace("TRIGGER_HOLE",TRIG_S).replace("Grip shell",title).replace("STICKX",{"up":"25, 24","low":"18.5, -11"}[stick]).replace("STICK",stick).replace("CONTROLS",ctrl))
 grip("grip_right.part","Right grip shell","low","""  sketch face_plan on xy(40) { s = repeat(circle(d: 11), at: ring(center: up, d: 19, count: 4)) }
   face_holes = cut(face_plan, depth: 29)
   sketch port_plan on yz(6) { s = rect(15, 7.6, center: [0, 7.4], corner: 2) }
   port_hole = cut(port_plan, depth: 13)
-  sketch light_plan on xy(40) { s = circle(d: 1.2, center: [18.5, -33]) }
-  light_hole = cut(light_plan, depth: 29)""")
+  sketch light_plan on xy(40) { s = circle(d: 1.2, center: [21.8, -33]) }
+  light_hole = cut(light_plan, depth: 29)
+  sketch home_plan on xy(40) { s = circle(d: 9.8, center: [15, -33]) }
+  home_hole = cut(home_plan, depth: 29)
+  // The jack's round barrel and the charging port come out under the phone, away from the palm.
+  jack_hole = cut(along: [%s, %s], d: 5.6)
+  usb_end_a = cut(along: [%s, %s], d: 3.7)
+  usb_end_b = cut(along: [%s, %s], d: 3.7)
+  sketch usb_plan on xy(%.2f) { s = %s }
+  usb_hole = cut(usb_plan, depth: 3.7)""" % (uv(JACK_U,-12,JACK_Z),uv(JACK_U,4,JACK_Z),uv(USB_U-2.95,-12,USB_Z),uv(USB_U-2.95,4,USB_Z),uv(USB_U+2.95,-12,USB_Z),uv(USB_U+2.95,4,USB_Z),USB_Z+1.85,patch(USB_U-2.95,USB_U+2.95,-12,4)),"[[27, -33]]")
 grip("grip_left.part","Left grip shell","up","""  sketch pad_plan on xy(40) { s = rect(24, 9, center: low, corner: 2.3) + rect(9, 24, center: low, corner: 2.3) }
-  pad_hole = cut(pad_plan, depth: 29)""")
+  pad_hole = cut(pad_plan, depth: 29)""","[[15, -33], [27, -33]]")
 w("stick.part",f"""part "Thumbstick" {{
   material "ABS"
   {GRAPH}
@@ -138,17 +167,26 @@ w("dpad.part",f"""part "Directional pad" {{
   dish = cut(d, axis: y)
   {SEAT}
 }}""")
-w("small_button.part",f"""part "Small button" {{
+MARKS={"menu":"repeat(rect(2.7, 0.42), at: [[0, 0.9], [0, 0], [0, -0.9]])",
+ "view":"rect(1.7, 1.7, center: [-0.4, 0.4]) - rect(1, 1, center: [-0.4, 0.4]) + rect(0.36, 1.5, center: [1.15, -0.4]) + rect(1.6, 0.36, center: [0.53, -1.15])",
+ "share":"rect(2.7, 2, corner: 0.4) - circle(d: 1.1)",
+ "home":"polygon([[-2.6, 0], [0, 2.4], [2.6, 0], [1.9, 0], [1.9, -2.2], [0.6, -2.2], [0.6, -0.6], [-0.6, -0.6], [-0.6, -2.2], [-1.9, -2.2], [-1.9, 0]])"}
+def small(name,title,d,mark):
+    w(name+".part",f"""part "{title}" {{
   material "ABS"
   {KEY}
   {MADE}
-  sketch a on xy(11.6) {{ s = circle(d: 7.4) }}
+  sketch a on xy(11.6) {{ s = circle(d: {d+2}) }}
   flange = extrude(a, 1.4)
-  sketch b on xy(12.6) {{ s = circle(d: 5.4) }}
-  cap = extrude(b, 6.4)
-  soft = fillet(edges(cap.end, cap.sides), 0.6)
+  sketch b on xy(12.6) {{ s = circle(d: {d}) }}
+  cap = extrude(b, 6.7)
+  soft = fillet(edges(cap.end, cap.sides), 0.5)
+  sketch m on xy(24) {{ s = {MARKS[mark]} }}
+  icon = cut(m, depth: 5)
   {SEAT}
 }}""")
+small("small_menu","Menu button",5.4,"menu"); small("small_view","View button",5.4,"view"); small("small_share","Share button",5.4,"share")
+small("button_home","Home button",9.2,"home")
 w("bumper.part",f"""part "Bumper" {{
   material "ABS"
   {KEY}
@@ -180,21 +218,23 @@ w("trigger.part",f"""part "Trigger" {{
   hollow = cut(core, depth: 7)
   frame hinge = place(origin: [0, 42.6, 0.2], z: [1, 0, 0], x: [0, 1, 0])
 }}""")
-P_S,P_L=loft("p","out",1.7)
-w("rear_button.part",f"""part "Rear paddle" {{
+P_S,P_L=loft("p","out",3)
+w("rear_button.part",f"""part "Rear lever" {{
   material "ABS"
-  {KEY}
+  {GRAPH}
   {MADE}
 {P_S}
-  // why: the shell's own skin moved out by 1.7, so the paddle follows the curve of the grip.
+  // why: the shell's own skin moved out by 3, so the lever stands proud and still follows the curve of the grip.
   skin = loft({P_L})
-  sketch a on xy(-10.6) {{ s = {PADDLE_IN} }}
+{IN_S}
+  inside_cut = cut(loft: {IN_L})
+  sketch a on xy(-8) {{ s = {PADDLE_IN} }}
   sketch b on xy(-40) {{ s = {PADDLE_IN} }}
   outline = cut(loft: [a, b], outside: true)
-  soft = fillet(edges(skin.sides, outline.walls), 0.6)
+  soft = fillet(edges(skin.sides, outline.walls), 1.3)
   // Stem that presses its switch on the back of the board.
-  sketch st on xy(-11) {{ s = circle(d: 4, center: [32, -6]) }}
-  stem = extrude(st, 11)
+  sketch st on xy(-17) {{ s = circle(d: 4, center: [32, -6]) }}
+  stem = extrude(st, 17)
   {SEAT}
 }}""")
 w("board.part",f"""part "Circuit board" {{
@@ -203,6 +243,39 @@ w("board.part",f"""part "Circuit board" {{
   made by laser
   sketch a on xy(2) {{ s = polygon([[8.8, 38], [33, 38], [42, 26], [44, 0], [45, -20], [42, -30], [34, -37], [8.8, -37], [8.8, -28.6], [4, -28.6], [4, 31], [8.8, 31]]) }}
   board = extrude(a, 1.6)
+  {SEAT}
+}}""")
+w("port_board.part",f"""part "Charging and headphone board" {{
+  material "FR4" (density: 1850 kg/m3)
+  color "#2f7d5b"
+  made by laser
+  sketch a on xy({BOARD_TOP}) {{ s = polygon([{", ".join(uv(u,v) for u,v in PORT_OUTLINE)}]) }}
+  board = extrude(a, 1.2, down: true)
+  {SEAT}
+}}""")
+w("usb_port.part",f"""part "USB-C charging port" {{
+  bought
+  mass 1 g
+  color "#c9ccd2"
+  sketch a on xy({BOARD_TOP}) {{ s = {patch(USB_U-2.85,USB_U+2.85,1.65,8.95)} }}
+  middle = extrude(a, 3.2)
+  end_a = tube(along: [{uv(USB_U-2.85,1.65,USB_Z)}, {uv(USB_U-2.85,8.95,USB_Z)}], d: 3.2)
+  end_b = tube(along: [{uv(USB_U+2.85,1.65,USB_Z)}, {uv(USB_U+2.85,8.95,USB_Z)}], d: 3.2)
+  sketch m on xy({USB_Z+1.25}) {{ s = {patch(USB_U-3.6,USB_U+3.6,0,7.45)} }}
+  mouth = cut(m, depth: 2.5)
+  sketch t on xy({USB_Z-0.35}) {{ s = {patch(USB_U-3.3,USB_U+3.3,2.85,7.65)} }}
+  tongue = extrude(t, 0.7)
+  {SEAT}
+}}""")
+w("jack.part",f"""part "Headphone jack" {{
+  bought
+  mass 1 g
+  color "#1f2023"
+  designation "PJ-342"
+  sketch a on xy({BOARD_TOP}) {{ s = {patch(JACK_U-3.2,JACK_U+3.2,3.2,15.2)} }}
+  body = extrude(a, 4.5)
+  barrel = tube(along: [{uv(JACK_U,1.2,JACK_Z)}, {uv(JACK_U,4,JACK_Z)}], d: 5)
+  bore = cut(along: [{uv(JACK_U,0,JACK_Z)}, {uv(JACK_U,13,JACK_Z)}], d: 3.6)
   {SEAT}
 }}""")
 w("screw_cap.part",f"""part "Screw cap" {{
@@ -305,7 +378,7 @@ def side(sfx,mir,root,layout):
     def use(n,f,extra=""): parts.append(f'  use {n} = part("{f}.part"{extra}{m})')
     def fx(n,x=0,y=0,z=0,fr="seat"):
         y2=-y if mir else y; o=f", offset_a: place(origin: [{x}, {y2}, {z}], z: [0, 0, 1])" if (x,y,z)!=(0,0,0) else ""
-        kind,lim=("prismatic",", limit: -1..0") if n.startswith(("key_","menu","home","dpad")) else ("fixed","")
+        kind,lim=("prismatic",", limit: -1..0") if n.startswith(("key_","menu","home","dpad","share","view")) else ("fixed","")
         joints.append(f'  joint {n}_j = {kind}(front_{sfx}.base, {n}.{fr}, same_way: true{lim}{o})')
     use(f"front_{sfx}",g,", half: 1"); joints.append(root)
     use(f"back_{sfx}",g,", half: 0"); fx(f"back_{sfx}",fr="base")
@@ -314,8 +387,9 @@ def side(sfx,mir,root,layout):
     use(f"bumper_{sfx}","bumper"); joints.append(f'  joint bump_{sfx} = prismatic(front_{sfx}.push, bumper_{sfx}.seat, same_way: true, limit: -0.6..0)')
     use(f"trigger_{sfx}","trigger"); joints.append(f'  joint pull_{sfx} = revolute(front_{sfx}.hinge, trigger_{sfx}.hinge, same_way: true, limit: -9..0 deg)')
     use(f"rear_{sfx}","rear_button"); fx(f"rear_{sfx}")
-    use(f"menu_{sfx}","small_button"); fx(f"menu_{sfx}",23.5,-33)
-    use(f"home_{sfx}","small_button"); fx(f"home_{sfx}",13.5,-33)
+    # Icons must not read backwards, so each side places its own unmirrored caps.
+    if mir: use("view","small_view"); fx("view",27,-33); use("share","small_share"); fx("share",15,-33)
+    else: use("menu","small_menu"); fx("menu",27,-33); use("home","button_home"); fx("home",15,-33); use("ports","port_board"); fx("ports"); use("usb_port","usb_port"); fx("usb_port"); use("jack","jack"); fx("jack")
     sx,sy=(25,24) if mir else (18.5,-11)
     use(f"module_{sfx}","stick_module"); fx(f"module_{sfx}",sx,sy,fr="foot")
     use(f"stick_{sfx}","stick"); joints.append(f'  joint tilt_{sfx} = ball(front_{sfx}.stick_pivot, stick_{sfx}.pivot, same_way: true, limit: 18 deg, twist: false)')
@@ -336,7 +410,7 @@ json.dump({"v":1,"createdOnFiles":{"v":1,"at":"2026-12-24T17:35:00Z"},"title":"M
 
 G=[{"box":[45,84,14],"at":[24.5,0,11]},{"box":[7,84,1.8],"at":[-3.5,0,2]}]
 sp=lambda k,d,r: {"spring":k,"damping":d,"rest":r}
-keys=[f"key_{c}_j" for c in "abxy"]+["dpad_j","menu_l_j","menu_r_j","home_l_j","home_r_j"]
+keys=[f"key_{c}_j" for c in "abxy"]+["dpad_j","menu_j","home_j","view_j","share_j"]
 J={k:{"spring":"1.2 N/mm","damping":"0.004 N·s/mm","rest":0} for k in keys+["bump_l","bump_r"]}
 J.update({k:{"spring":"6 N·mm/deg","damping":"0.15 N·mm·s/deg","rest":0} for k in ("pull_l","pull_r")})
 J["stretch"]={"friction":"6 N"}

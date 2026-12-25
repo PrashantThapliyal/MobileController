@@ -5,6 +5,7 @@
 //! and it runs on a desktop so that it can be tested there.
 #![cfg_attr(not(test), no_std)]
 
+pub mod audio;
 pub mod buttons;
 pub mod calibration;
 pub mod engine;

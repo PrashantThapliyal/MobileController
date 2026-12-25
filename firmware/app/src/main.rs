@@ -3,6 +3,7 @@
 #![no_std]
 #![no_main]
 
+mod audio;
 mod board;
 mod store;
 mod update_mode;
@@ -11,10 +12,12 @@ use core::cell::RefCell;
 
 use board::Board;
 use embassy_executor::Spawner;
-use embassy_futures::join::join3;
-use embassy_rp::{bind_interrupts, peripherals, usb};
-use embassy_time::{Duration, Instant, Ticker};
+use embassy_futures::join::join4;
+use embassy_rp::{bind_interrupts, dma, peripherals, pio, usb};
+use embassy_time::{Duration, Instant, Ticker, Timer};
 use embassy_usb::class::hid::{self, HidBootProtocol, HidReaderWriter, HidSubclass, HidWriter};
+use embassy_usb::class::uac1::speaker;
+use gamepad_core::audio::PlugWatch;
 use gamepad_core::engine::{Engine, Event};
 use gamepad_core::protocol::{self, Action, MESSAGE_LEN};
 use gamepad_core::report::{self, REPORT_LEN};
@@ -31,6 +34,8 @@ const REPEAT: Duration = Duration::from_millis(100);
 
 bind_interrupts!(struct Irqs {
     USBCTRL_IRQ => usb::InterruptHandler<peripherals::USB>;
+    PIO0_IRQ_0 => pio::InterruptHandler<peripherals::PIO0>;
+    DMA_IRQ_0 => dma::InterruptHandler<peripherals::DMA_CH0>;
 });
 
 #[embassy_executor::main]
@@ -45,6 +50,7 @@ async fn main(_spawner: Spawner) {
         y: p.PIN_2,
         x: p.PIN_3,
         r1: p.PIN_4,
+        jack: p.PIN_18,
         r4: p.PIN_11,
         r3: p.PIN_12,
         led: p.PIN_13,
@@ -52,10 +58,10 @@ async fn main(_spawner: Spawner) {
         home: p.PIN_15,
         view: p.PIN_16,
         share: p.PIN_17,
-        right: p.PIN_18,
-        left: p.PIN_19,
-        down: p.PIN_20,
-        up: p.PIN_21,
+        right: p.PIN_6,
+        left: p.PIN_7,
+        down: p.PIN_8,
+        up: p.PIN_9,
         l4: p.PIN_22,
         l3: p.PIN_23,
         l1: p.PIN_24,
@@ -65,6 +71,9 @@ async fn main(_spawner: Spawner) {
         adc_c: p.PIN_28,
         adc_d: p.PIN_29,
     });
+    // The pull-up needs a moment to lift the jack's contact.
+    Timer::after_millis(5).await;
+    let plugged = board.headphones_plugged();
     let (store, settings) = Store::open(p.FLASH);
     let store = RefCell::new(store);
     let engine = RefCell::new(Engine::new(settings));
@@ -75,8 +84,9 @@ async fn main(_spawner: Spawner) {
     usb_config.max_power = 100;
 
     let (mut config_buf, mut bos_buf, mut msos_buf, mut control_buf) =
-        ([0; 256], [0; 64], [0; 64], [0; 64]);
+        ([0; 320], [0; 64], [0; 64], [0; 64]);
     let (mut pad_state, mut setup_state) = (hid::State::new(), hid::State::new());
+    let mut speaker_state = speaker::State::new();
     let mut builder = embassy_usb::Builder::new(
         driver,
         usb_config,
@@ -95,16 +105,31 @@ async fn main(_spawner: Spawner) {
         &mut setup_state,
         hid_config(protocol::DESCRIPTOR, 10),
     );
+    let speaker = plugged.then(|| audio::Usb::new(&mut builder, &mut speaker_state));
     let mut device = builder.build();
+    if plugged {
+        audio::start(audio::Pins {
+            pio: p.PIO0,
+            dma: p.DMA_CH0,
+            data: p.PIN_19,
+            bit_clock: p.PIN_20,
+            word_clock: p.PIN_21,
+        });
+    }
 
     let save = || store.borrow_mut().save(&engine.borrow().settings);
 
     let play = async {
         let mut ticker = Ticker::every(Duration::from_millis(1));
         let mut last = [0; REPORT_LEN];
+        let mut plug = PlugWatch::new(plugged);
         let mut sent_at = Instant::now();
         loop {
             ticker.next().await;
+            if plug.changed(board.headphones_plugged()) {
+                // Start again, with or without the speaker.
+                cortex_m::peripheral::SCB::sys_reset();
+            }
             let raw = board.read();
             let (state, event) = engine.borrow_mut().tick(raw);
             if event == Some(Event::CalibrationDone) {
@@ -149,7 +174,13 @@ async fn main(_spawner: Spawner) {
         }
     };
 
-    join3(device.run(), play, configure).await;
+    let sound = async {
+        if let Some(speaker) = speaker {
+            speaker.run().await;
+        }
+    };
+
+    join4(device.run(), play, configure, sound).await;
 }
 
 fn hid_config<'a>(descriptor: &'a [u8], poll_ms: u8) -> hid::Config<'a> {

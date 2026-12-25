@@ -1,61 +1,68 @@
-# Electronics, revision B
+# Electronics, revision C
 
-Two two-layer boards, one in each grip, joined by a 16-way flex cable that runs through the bridge.
+Three two-layer boards. There is one in each grip, and a small **port board** in the lower inner corner of the
+right grip, behind the charging port and the headphone jack.
 
 | File | What it is |
 | --- | --- |
 | `design.py` | The whole design as data: parts, connections and placement. Edit this. |
-| `gen_schematic.py` | Writes both schematics, the symbol and footprint libraries, `pinout.csv` and `bom.csv` |
-| `gen_pcb.py` | Places and routes both boards, then runs KiCad's design rule check |
+| `gen_schematic.py` | Writes the schematics, the symbol and footprint libraries, `pinout.csv` and `bom.csv` |
+| `gen_pcb.py` | Places and routes the boards, then runs KiCad's design rule check |
 | `test_electronics.py` | Checks that the drawing, the data, the pin table and the firmware agree |
-| `right-board.*`, `left-board.*` | KiCad 7 files and the rule check reports |
+| `right-board.*`, `left-board.*`, `port-board.*` | KiCad 7 files and the rule check reports |
 
 ## How it works
 
-The phone powers everything over USB-C. The right board holds the RP2040 microcontroller, its flash chip, a
-3.3 V regulator rated for 30 V input, the USB protection and the signal filters. The left board holds
-only its own controls. The sticks and triggers are magnetic (Hall or TMR), so nothing rubs and wears.
-The face buttons, D-pad and four small buttons are silicone membranes pressing on contacts printed on the board.
-The bumpers and rear paddles press ordinary switches soldered to the board, so revision B has no shoulder flex and
-no loose wires.
+**Controls.** The right board holds the RP2040 microcontroller, its flash chip, a 3.3 V regulator and the signal
+filters. The left board holds only its own controls, and a 16-way flex cable through the bridge joins the two.
+The sticks and triggers are magnetic (Hall effect), so nothing rubs and wears. The face buttons, D-pad and the
+four small buttons (Home, Menu, View and Share) are silicone membranes on printed contacts. The bumpers and rear
+levers press ordinary switches. The chip has four analog inputs for six signals, so two SGM3157 switches share
+two of them between the triggers and the right stick.
 
-The RP2040 has four analog inputs for six signals. The left stick has two to itself. Two SGM3157 switches share the
-other two between the triggers and the right stick, a thousand times a second.
+**Charging.** The charger plugs into the port board, not the phone. Its current goes through two P-channel
+switches, Q2 and Q1, straight to the phone plug, and never crosses the other boards. An LDR6023C talks to the charger
+and the phone and turns the switches on. The controller takes its own power from the point between the two switches,
+so it runs from the charger when one is connected and from the phone when none is.
+R18 caps charging at 9 V and 2 A (18 W), which keeps the HT7550 regulator cool.
 
-The phone plug, the charging port and the charging chip live on a separate **power board** that is
-specified here but not drawn. The high charging current then never crosses the main board.
+Whether the battery is really left out while playing (bypass charging) is a setting in the phone. The controller's
+part is to pass the charger's power and keep the USB data link alive. Some phones also want a charger that offers PPS,
+and it is not confirmed that the LDR6023C passes PPS on.
 
-| Power board part | Choice | Why |
-| --- | --- | --- |
-| Charging and data role chip | LDR6023C | Made for phone accessories that charge while passing data |
-| Charging port | 16-pin USB-C receptacle | Common part |
-| Phone plug | USB-C plug on a floating carrier | Lets phones with different port heights fit |
-| Link to the right board | 6-way JST SH | 5 V, ground, USB data and a charger-present signal |
+**Headphones.** The phone sees the controller as a USB speaker while a plug is in the jack. The RP2040 sends the
+sound to an ES8156 converter beside the jack. It is sound out only, with no microphone. The controller reconnects
+for a moment when a plug goes in or comes out.
 
-For the first prototype, use a USB-C plug breakout with a 5.1 kΩ resistor from CC to ground in place of
-the power board. It works as a controller but does not charge the phone.
+**Port cable.** Ten wires join the port board to the right board, pin 1 to pin 1: 5 V, 3.3 V, USB data, three sound
+lines, the plug-inserted contact and two grounds.
 
 ## What is checked
 
 - The netlist that KiCad reads back from each schematic equals the design data.
-- KiCad's rule check on both boards finds no unconnected pads, shorts or clearance errors. The reports
-  still list notices that the stock footprint libraries were not configured on the build machine, one 0.1 mm track
-  stub, and one capacitor (C2) that stands slightly inside the main chip's keep-out outline. Check that spacing with the assembler.
-- The pin table matches the firmware's pin assignment.
+- KiCad's rule check finds no unconnected pads, shorts or clearance errors on any of the three boards. It still
+  lists the following. The stock footprint libraries were not configured on the build machine. On the right board, C2 stands
+  slightly inside the main chip's keep-out outline. On the port board, J1 and Q2, and J4 and U3, overlap in the same way,
+  and two silkscreen lines reach the board edge. Check these spacings with the assembler.
+- The pin table matches the firmware's pin assignment, and the firmware builds.
+
+No board has been made, and nothing here has carried current.
 
 ## What must happen before ordering boards
 
-1. **Redraw the stick footprint.** `Stick_Module_PROVISIONAL` is a placeholder. Take pin positions and pin
-   order from the drawing of the module that you buy.
-2. **Draw the power board.** The LDR6023C datasheet could not be opened, so its pinout is not in this design.
-3. **Have an electronics engineer review both boards.** The tracks were placed by a small automatic router.
-   The USB pair is not length-matched or impedance-controlled, and the 3.3 V tracks are thin.
-4. Order the membrane contacts with a carbon or gold finish.
-5. Check the pin order of the SGM3157, HAL49E, crystal and flash chip against their datasheets. The usual pin orders
-   were used, because the datasheets could not be opened from the design machine.
-   The BY25Q80 flash had only a few left at the distributor checked. W25Q16JV is a common substitute with more stock, so pick its version in the same narrow package.
-   Check too that the bumper switch's button height meets the bumper's tongue.
-6. Check with a meter that VBUS during charging stays below the regulator's and TVS diode's limits.
+1. **Have an electronics engineer review all three boards**, the charging path first: heat in Q1, Q2 and the
+   copper areas, behaviour when a charger is pulled out, and faults such as a shorted plug. A small automatic
+   router placed the tracks. The USB pair is not length-matched or impedance-controlled.
+2. **Redraw the stick footprint.** `Stick_Module_PROVISIONAL` is a placeholder. Take the pin positions from the drawing of
+   the module that you buy.
+3. **Find a source for the LDR6023C.** The distributor checked had none. Ask the maker for its firmware options too, PPS among them.
+4. Check the load on the HT7550. Its data sheet allows 100 mA at most, and the controller is estimated to need less
+   than that. Measure it on the first board with loud headphones.
+5. Compare the PJ-342 footprint with a real jack. It was drawn from the maker's drawing.
+6. Order the membrane contacts with a carbon or gold finish.
+7. Check the pin order of the SGM3157, HAL49E, crystal and flash chip against their data sheets. The usual pin orders
+   were used. The BY25Q80 flash was nearly out of stock. W25Q16JV is a common substitute in the same narrow package.
+8. Measure the charger voltage on the first board and check that it stays below the limits of the regulators and the SMF22A diodes.
 
 ## Rebuild
 

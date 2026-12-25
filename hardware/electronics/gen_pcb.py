@@ -1,4 +1,4 @@
-"""Places and routes both boards from design.py, then runs KiCad's design rule check.
+"""Places and routes the boards from design.py, then runs KiCad's design rule check.
 
 The router is a small negotiated-congestion maze router: every net is routed on a 0.1 mm
 grid, clashes are made dearer each round, and nets move until nothing clashes.
@@ -24,8 +24,9 @@ OX, OY = 60.0, 60.0                     # sheet position of the grip's origin
 G = 0.1                                 # grid, mm
 CLEAR, NARROW, WIDE = 0.15, 0.15, 0.3   # clearance and track widths
 VIA, DRILL = 0.5, 0.3
-WIDE_NETS = {"VBUS"}
+WIDE_NETS = {"+5V", "VBUS_PHONE", "VBUS_CHARGER", "VBUS_IN"}
 EDGE = 0.35
+HISTORY = 0.6                           # how much dearer a contested cell gets each round
 LAYERS = (pcbnew.F_Cu, pcbnew.B_Cu)
 
 
@@ -47,13 +48,9 @@ def place(side):
         return pcbnew.VECTOR2I(MM(OX + m * x), MM(OY - y))
 
     outline = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_POLY)
-    outline.SetPolyPoints([point(x, y) for x, y in design.OUTLINE])
+    outline.SetPolyPoints([point(x, y) for x, y in design.OUTLINE[side]])
     outline.SetLayer(pcbnew.Edge_Cuts); outline.SetWidth(MM(0.1)); outline.SetFilled(False)
     board.Add(outline)
-    for x, y, d in design.HOLES:
-        c = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_CIRCLE)
-        c.SetCenter(point(x, y)); c.SetEnd(point(x + d / 2, y))
-        c.SetLayer(pcbnew.Edge_Cuts); c.SetWidth(MM(0.1)); board.Add(c)
 
     nets = {}
     for name in sorted({n for p in design.BOARDS[side] for n in p.nets.values() if n}):
@@ -86,7 +83,7 @@ class Grid:
 
     def __init__(self, board, side):
         m = -1 if side == "left" else 1
-        poly = [(OX + m * x, OY - y) for x, y in design.OUTLINE]
+        poly = [(OX + m * x, OY - y) for x, y in design.OUTLINE[side]]
         xs, ys = zip(*poly)
         self.x0, self.y0 = round(min(xs), 1), round(min(ys), 1)
         self.w, self.h = int((max(xs) - self.x0) / G) + 2, int((max(ys) - self.y0) / G) + 2
@@ -97,10 +94,9 @@ class Grid:
         for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
             t = np.clip(((gx - ax) * (bx - ax) + (gy - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
             far = np.minimum(far, np.hypot(gx - ax - t * (bx - ax), gy - ay - t * (by - ay)))
-        for x, y, d in design.HOLES:
-            far = np.minimum(far, np.hypot(gx - OX - m * x, gy - OY + y) - d / 2)
         self.edge = np.where(inside, far, -1)
         self.pads = [(p.GetNetname(), p) for p in board.GetPads()]
+        self.pours = [(net, [(OX + m * x, OY - y) for x, y in corners]) for net, corners in design.POURS.get(side, [])]
 
     def pad_mask(self, pad, layer, grow):
         shape = pcbnew.SHAPE_POLY_SET()
@@ -111,6 +107,16 @@ class Grid:
             pts = [(pcbnew.ToMM(line.CPoint(k).x), pcbnew.ToMM(line.CPoint(k).y)) for k in range(line.PointCount())]
             out |= Path(pts).contains_points(self.points).reshape(self.h, self.w)
         return out
+
+    def near(self, corners, reach):
+        """Cells inside a polygon or closer to it than the given distance."""
+        shape = pcbnew.SHAPE_POLY_SET(); shape.NewOutline()
+        for x, y in corners:
+            shape.Append(MM(x), MM(y))
+        shape.Inflate(MM(reach), 8)
+        line = shape.Outline(0)
+        pts = [(pcbnew.ToMM(line.CPoint(k).x), pcbnew.ToMM(line.CPoint(k).y)) for k in range(line.PointCount())]
+        return Path(pts).contains_points(self.points).reshape(self.h, self.w)
 
     def block(self, net, half):
         """Cells closed to this net's track centre, per layer, and to its via centre."""
@@ -125,14 +131,20 @@ class Grid:
                     via |= self.masks[id(pad)][k]["via"]
                 else:
                     via |= self.masks[id(pad)][k]["own"]
+        for name, corners in self.pours:
+            if name != net:
+                closed[0] |= self.near(corners, CLEAR + half)
+                via |= self.near(corners, CLEAR + VIA / 2)
         return closed, via
 
     def prepare(self):
         self.masks = {}
         for _, pad in self.pads:
-            self.masks[id(pad)] = {k: {NARROW / 2: self.pad_mask(pad, l, CLEAR + NARROW / 2 + 0.015),
-                                       WIDE / 2: self.pad_mask(pad, l, CLEAR + WIDE / 2 + 0.015),
-                                       "via": self.pad_mask(pad, l, CLEAR + VIA / 2 + 0.015),
+            # A bare hole needs 0.25 mm to copper, more than a pad does.
+            bare = 0.1 if pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH else 0
+            self.masks[id(pad)] = {k: {NARROW / 2: self.pad_mask(pad, l, bare + CLEAR + NARROW / 2 + 0.015),
+                                       WIDE / 2: self.pad_mask(pad, l, bare + CLEAR + WIDE / 2 + 0.015),
+                                       "via": self.pad_mask(pad, l, bare + CLEAR + VIA / 2 + 0.015),
                                        "own": self.pad_mask(pad, l, VIA / 2),
                                        "core": self.pad_mask(pad, l, 0)}
                                    for k, l in enumerate(LAYERS) if pad.IsOnLayer(l)}
@@ -142,6 +154,13 @@ class Grid:
 def search(closed, via_closed, cost, via_cost, start, goal):
     """Cheapest path from any start cell to any goal cell. Cells are (layer, y, x)."""
     L, H, W = closed.shape
+    # A lower limit on what is left, the distance to the box round all goals, steers the search towards them.
+    _, gy, gx = np.nonzero(goal)
+    y0, y1, x0, x1 = gy.min(), gy.max(), gx.min(), gx.max()
+
+    def left(y, x):
+        a, b = max(y0 - y, y - y1, 0), max(x0 - x, x - x1, 0)
+        return max(a, b) + (math.sqrt(2) - 1) * min(a, b)
     dist = np.full((L, H, W), np.inf)
     prev = np.full((L, H, W), -1, np.int64)
     heap = [(0.0, 0)]
@@ -151,12 +170,13 @@ def search(closed, via_closed, cost, via_cost, start, goal):
             for x in range(W):
                 if start[l, y, x]:
                     dist[l, y, x] = 0.0
-                    heapq.heappush(heap, (0.0, (l * H + y) * W + x))
+                    heapq.heappush(heap, (left(y, x), (l * H + y) * W + x))
     while heap:
         d, c = heapq.heappop(heap)
         l, y, x = c // W // H, c // W % H, c % W
-        if d > dist[l, y, x]:
+        if d > dist[l, y, x] + left(y, x) + 1e-9:
             continue
+        d = dist[l, y, x]
         if goal[l, y, x]:
             path = [c]
             while prev[l, y, x] >= 0:
@@ -174,13 +194,13 @@ def search(closed, via_closed, cost, via_cost, start, goal):
                     if n < dist[l, ny, nx]:
                         dist[l, ny, nx] = n
                         prev[l, ny, nx] = c
-                        heapq.heappush(heap, (n, (l * H + ny) * W + nx))
+                        heapq.heappush(heap, (n + left(ny, nx), (l * H + ny) * W + nx))
         if not via_closed[y, x] and not closed[1 - l, y, x]:
             n = d + 12.0 + 8.0 * via_cost[y, x]
             if n < dist[1 - l, y, x]:
                 dist[1 - l, y, x] = n
                 prev[1 - l, y, x] = c
-                heapq.heappush(heap, (n, ((1 - l) * H + y) * W + x))
+                heapq.heappush(heap, (n + left(y, x), ((1 - l) * H + y) * W + x))
     return [-1]
 
 
@@ -271,7 +291,7 @@ class Router:
 
     def run(self, rounds=80):
         self.paths = {}
-        order = sorted(self.pads, key=lambda n: (n == "GND", n != "VBUS", len(self.pads[n]), n))
+        order = sorted(self.pads, key=lambda n: (n == "GND", n not in WIDE_NETS, len(self.pads[n]), n))
         todo = order
         for i in range(rounds):
             for net in todo:
@@ -286,10 +306,12 @@ class Router:
                 if bad:
                     todo.append(net); spots += len(bad)
                     for c in bad:
-                        self.history[c] += 0.6
-            print(f"  round {i + 1}: {len(todo)} nets clash at {spots} cells", flush=True)
+                        self.history[c] += HISTORY * (1 if i < 20 else 1.12 ** min(i - 20, 40))
+            print(f"  round {i + 1}: {len(todo)} nets clash at {spots} cells", *todo[:4], flush=True)
             if not todo:
                 return True
+            if i % 8 == 7:      # nets in the way of the last few clashes get a chance to move too
+                todo = order
         return False
 
     def draw(self, board, nets):
@@ -330,7 +352,17 @@ def pour(board, nets, side):
         zone.SetThermalReliefGap(MM(0.2)); zone.SetThermalReliefSpokeWidth(MM(0.25))
         zone.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
         line = zone.Outline(); line.NewOutline()
-        for x, y in design.OUTLINE:
+        for x, y in design.OUTLINE[side]:
+            line.Append(MM(OX + m * x), MM(OY - y))
+        board.Add(zone)
+    # Copper areas on the front that carry the charging current. The router keeps other nets out of them.
+    for i, (net, corners) in enumerate(design.POURS.get(side, [])):
+        zone = pcbnew.ZONE(board)
+        zone.SetLayer(pcbnew.F_Cu); zone.SetNet(nets[net]); zone.SetAssignedPriority(i + 1)
+        zone.SetLocalClearance(MM(0.15)); zone.SetMinThickness(MM(0.25))
+        zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
+        line = zone.Outline(); line.NewOutline()
+        for x, y in corners:
             line.Append(MM(OX + m * x), MM(OY - y))
         board.Add(zone)
 

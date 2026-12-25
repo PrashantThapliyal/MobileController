@@ -12,18 +12,25 @@ An original two-grip shell with a spring-loaded sliding bridge, for phones 110 t
 
 ## The shape
 
-One smooth skin makes the whole grip. The bumpers, rear paddles and screw covers are cut from that same skin, so they
-sit flush and follow its curve. Two colours only: white for the shell and keys, graphite for the sticks and bridge.
+One smooth skin makes the whole grip. The bumpers, rear levers and screw covers follow that same skin.
+Two colours only: white for the shell and keys, graphite for the sticks, rear levers and bridge.
+
+- **Grips:** long handles that lean out and back like a full-size console gamepad's. They are slim behind the trigger, where the
+  middle finger curls, and deepest under the palm. The outline is our own, not copied from any controller.
 
 - **Bumper:** the grip's own top edge, wrapping round the outer corner, with a 0.7 mm gap and 0.6 mm of travel.
 - **Trigger:** swells out of the shell, dips where the finger rests, flares at a rounded tip. It turns 9 degrees.
-- **Rear paddle:** a long petal, 1.7 mm proud of the back, lying where the ring finger closes.
+- **Rear lever:** a slim curved blade, 3 mm proud of the back, lying where the middle and ring fingers close.
+- **Small buttons:** Share and View on the left grip, Home and Menu on the right. Home is the largest, 9.2 mm across.
+- **Ports:** a USB-C charging port and a 3.5 mm jack on the slanted inner edge of the right grip, clear of the palm. Their
+  openings are at 45 degrees, so the mould needs a side piece there.
+- **Texture:** the pictures show a fine grain on the lower back. It belongs to the mould's finish, so the CAD files are smooth.
 - **Screws:** three per grip, each under a cover cut from the back's own skin.
 
 ## Print
 
-Print one of each, except four of `menu_r` and six of `cap_r1` (trim the covers to fit). Add mirrored copies of `stick_r`,
-`trigger_r`, `bumper_r`, `rear_r` and `pad_r` for the left side. Print the shells and controls in PETG or resin and the pads in TPU. The slide is
+Print one of each, except six of `cap_r1` (trim the covers to fit). Add mirrored copies of `stick_r`,
+`trigger_r`, `bumper_r`, `rear_r` and `pad_r` for the left side. `share` and `view` are the left grip's small buttons, `home` and `menu` the right's. Print the shells and controls in PETG or resin and the pads in TPU. The slide is
 folded from 1 mm steel sheet: a plastic one bent several millimetres in a simulated load of the first design, and
 the steel one has not been load-tested.
 
